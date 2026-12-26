@@ -27,7 +27,15 @@ Get permission before you test a site that isn't yours. Never load one with traf
 ## Go further
 
 - **Try Playwright.** Rewrite two of your tests. You'll recognize nearly everything, and many jobs ask for it.
-- **Test in Firefox.** Install it with `npx vibium install --engine firefox`, then run `VIBIUM_ENGINE=firefox npm test`.
+- **Test in Firefox.** Install it with `npx vibium install --engine firefox`, then run `VIBIUM_ENGINE=firefox npm test`. On Windows, Vibium can't download Firefox. Install it from [firefox.com](https://www.firefox.com), then run this in PowerShell:
+
+  ```powershell
+  $env:VIBIUM_ENGINE = 'firefox'; $env:VIBIUM_ENGINE_PATH = 'C:\Program Files\Mozilla Firefox\firefox.exe'
+  npm test
+  Remove-Item Env:VIBIUM_ENGINE, Env:VIBIUM_ENGINE_PATH
+  ```
+
+  The last line takes you back to Chrome.
 - **Read the [Vibium JavaScript guide](https://www.daisyladybug.com/vibium/javascript/)** for the commands we skipped.
 - **Learn about accessibility.** Testers who know it are rare and valuable.
 
