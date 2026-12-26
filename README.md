@@ -47,3 +47,8 @@ Exercise solutions are in [exercises](exercises). `package.json` has a script fo
 ## Changing a lesson
 
 Complete examples in the lessons are copied from `src/`. Edit the file there, then run `npm run lessons`. CI runs `npm run lessons:check` and fails if a lesson is out of date.
+
+## License
+
+- **Code:** [MIT](LICENSE). Use it however you like, including the samples in the lessons.
+- **Lessons:** [all rights reserved](LICENSE-LESSONS.md). Read them and learn from them, but please ask before you republish them.
