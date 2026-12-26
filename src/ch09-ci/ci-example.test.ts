@@ -1,46 +1,50 @@
-import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest'
-import { browser as vibium } from 'vibium'
+import { rmSync } from 'node:fs'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { Browser, BrowserContext, Page } from 'vibium'
+import { AUT, startBrowser } from './setup'
 
-const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
-const headless = process.env.CI === 'true'
-
-describe('Smoke tests (CI-ready)', () => {
-  let browser: Awaited<ReturnType<typeof vibium.start>>
-  let context: any
-  let page: any
+describe('Smoke tests', () => {
+  let browser: Browser
+  let context: BrowserContext
+  let page: Page
 
   beforeAll(async () => {
-    browser = await vibium.start({ headless })
+    browser = await startBrowser()
   })
 
   afterAll(async () => {
     await browser.stop()
   })
 
-  beforeEach(async () => {
+  beforeEach(async ({ task }) => {
     context = await browser.newContext()
+    await context.recording.start({ path: `recordings/${task.id}.zip` })
     page = await context.newPage()
   })
 
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    const recording = await context.recording.stop()
+    if (task.result?.state === 'fail') {
+      console.log(`Recording of "${task.name}": ${recording.path}`)
+    } else {
+      rmSync(recording.path!, { force: true })
+    }
     await context.close()
   })
 
-  it('homepage loads and shows hero', async () => {
+  it('shows the homepage', async () => {
     await page.go(AUT)
-    const hero = await page.find({ role: 'heading', text: 'automation-exercise' })
-    expect(await hero.isVisible()).toBe(true)
+    expect(await page.find({ role: 'heading', text: 'Featured Products' }).isVisible()).toBe(true)
   })
 
-  it('products page shows 12 products', async () => {
+  it('lists 12 products', async () => {
     await page.go(`${AUT}/products`)
-    const items = await page.findAll('a[href*="/products/prod_"]')
-    expect(items.length).toBe(12)
+    await page.find({ text: 'Showing 12 of 12 products' })
+    expect(await page.findAll({ css: 'a[href*="/products/prod_"]' })).toHaveLength(12)
   })
 
-  it('product detail page loads', async () => {
+  it('offers Add to Cart on a product page', async () => {
     await page.go(`${AUT}/products/prod_001`)
-    const addBtn = await page.find({ role: 'button', text: 'Add to Cart' })
-    expect(await addBtn.isEnabled()).toBe(true)
+    expect(await page.find({ role: 'button', text: 'Add to Cart' }).isEnabled()).toBe(true)
   })
 })

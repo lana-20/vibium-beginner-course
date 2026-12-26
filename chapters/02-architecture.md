@@ -1,326 +1,210 @@
-# Chapter 2: How Vibium Works — Architecture Overview
+# 2. How Vibium works
 
-In Chapter 1 we talked about *what* Vibium is — one of several browser automation tools, with a distinctive three-interface design. In this chapter I want to show you *how* it works. We're going to look at the object hierarchy that everything in this course builds on, walk through a live browser session from start to finish, and touch on the three categories of things you can do with a Vibium page. Understanding this architecture will make every chapter that follows much easier to reason about.
+By the end of this chapter you'll know the four things every script uses, and how to point at something on a page.
 
----
+## Meet the shop
 
-## Meet the app
+Open [the practice shop](https://automation-exercise.daisyladybug.com) and click around for two minutes. You can't test what you haven't used.
 
-Every chapter in this course tests the same application: **automation-exercise.daisyladybug.com**. This is a fully functional e-commerce sandbox — built specifically as a testing target, so every page has stable, meaningful behavior you can assert on.
+| Page | What's there |
+|---|---|
+| `/` | A heading, an Explore Products link and some featured products |
+| `/products` | 12 products, a search box, a Category menu and a Sort menu |
+| `/products/prod_001` | One product, with an Add to Cart button |
+| `/cart` | Your items, plus and minus buttons, and the totals |
+| `/checkout` | A form with 12 required fields. It only appears if your cart has something in it |
+| `/confirmation` | Where you land after a good order |
 
-Before you write a single line of test code, open the app in your browser and click around. Understanding what you're testing changes how you think about the tests.
+## Three ways in
 
-Here's what you'll find:
+- **Code.** You write a script. This is what the course uses.
+- **The command line.** You type one command at a time. It's great for a quick look: `npx vibium go https://example.com` opens a page, and `npx vibium stop` closes the browser.
+- **MCP.** An AI agent uses Vibium as a tool. That's chapter 12.
 
-**Homepage (`/`)**
-The landing page has a hero section with the site heading and a CTA link ("Explore Products"), and a Featured Products section below it showing a subset of the catalogue. The page title reads `automation-exercise | E-commerce Testing Sandbox`. This is the page you'll first navigate to in Chapter 3.
+All three use the same small program underneath. That program starts the browser and passes messages back and forth.
 
-**Products page (`/products`)**
-A filterable catalogue of 12 products across four categories: Electronics, Apparel, Home, and Books. There's a text search input that filters in real time as you type, a category dropdown (`select:first-of-type`), and a sort dropdown (`select:last-of-type`). Each product card links to a detail page. This page is the main subject of Chapters 4, 5, and 6.
+## Four things, one inside another
 
-**Product detail page (`/products/:id`)**
-Each product has its own page with a name, price, description, and an "Add to Cart" button. Clicking it adds the item to the cart and updates the cart badge in the navigation. The product IDs follow the pattern `prod_001` through `prod_012`. Chapter 4 uses `prod_001` (Wireless Headphones, $79.99) and `prod_007` (Coffee Maker).
-
-**Cart (`/cart`)**
-Shows all items currently in the cart, with quantity controls (increase/decrease) and a running total. The cart summary shows item count, subtotal, shipping ($16), and total. Clicking the quantity controls triggers live DOM updates — asserting on these correctly is the subject of Chapter 5.
-
-**Checkout (`/checkout`)**
-A single-page form with twelve required fields across three groups: personal info (first name, last name, email, phone), shipping address (address, city, state, ZIP), and payment (cardholder name, card number, expiry, CVC). Every field validates on submit. Submitting an empty form shows twelve error messages. A valid submission navigates to the confirmation page. Chapter 4 covers this form end to end.
-
-**Confirmation (`/confirmation`)**
-The order success page, reached after a valid checkout submission. The URL is what you assert on — if the browser lands here, the checkout flow completed successfully.
-
----
-
-The app has no login, no server-side rate limiting, and no external dependencies. Tests against it are deterministic: the same inputs always produce the same outputs. That makes it a good learning target. The patterns you develop here — form filling, dynamic assertion, navigation flows — apply directly to production apps with more complex behaviour.
-
-Throughout the course, you'll refer to the base URL as a constant:
-
-```typescript
-const AUT = 'https://automation-exercise.daisyladybug.com'
+```
+Browser
+└── Context    a separate, private session
+    └── Page       one tab
+        └── Element    one thing on the page
 ```
 
-Every `page.go()` call in every example prefixes a path with this constant. If you ever need to run tests against a local copy, you'd change this one line.
+- A **browser** is the running app.
+- A **context** is like a private window. It has its own cookies and its own cart. Two contexts never see each other's data.
+- A **page** is a tab.
+- An **element** is a button, a heading, a box to type in.
 
----
+Here they are in a complete script:
 
-## The three interfaces
-
-Let me start by making the three-interface story concrete, because it comes up constantly.
-
-When you install Vibium, you get access to the same browser engine through three different surfaces:
-
-The **CLI** lets you drive a browser from your terminal, one command at a time. You type `vibium go https://example.com` and a real browser navigates there. You type `vibium find text "Sign in"` and it tells you what element it found. This is enormously useful for exploration — when you're investigating a new page and want to quickly check what elements exist before writing any code.
-
-The **MCP server** makes Vibium available to AI agents. When you configure Vibium as an MCP server in something like Claude Desktop, an AI assistant can navigate, click, fill forms, and read the page on your behalf, just from a natural language description of what you want. We'll look at this properly in Chapter 10.
-
-The **TypeScript client** is what we use in this course. It gives you a full programmatic API that you control line by line. This is the right choice for writing tests — reproducible, version-controlled, CI-friendly.
-
-All three interfaces talk to the same underlying browser engine and share the same behavior. What you learn about finding elements, filling forms, and waiting for page changes applies equally across all three.
-
----
-
-## The object hierarchy: Browser → Context → Page → Element
-
-Every interaction with Vibium follows the same four-level hierarchy. Let me walk through each level.
-
-**Browser** is the top-level object. You create it by calling `vibium.start()`. This starts the browser process — think of it as the application itself before any tabs are open.
-
-**BrowserContext** is an isolated session within the browser. Each context has its own cookies, storage, and authentication state. Contexts don't share anything with each other. This is important for tests: if you create two contexts, they're completely isolated — like two different users in separate incognito windows. You create a context by calling `browser.newContext()`.
-
-**Page** represents a single tab. You navigate it to a URL, interact with its elements, and assert on its state. Create one with `context.newPage()`.
-
-**Element** is what you get back from `page.find()`. It represents a specific DOM node — a button, a heading, an input. Elements have methods like `click()`, `fill()`, `text()`, and `isVisible()`.
-
-In code, that hierarchy looks like this:
-
+<!-- code: src/ch02-architecture/01-browser-hierarchy.ts -->
 ```typescript
 import { browser as vibium } from 'vibium'
 
-async function main() {
-  const browser = await vibium.start({ headless: false })   // Browser
-  const context = await browser.newContext()                 // BrowserContext
-  const page = await context.newPage()                       // Page
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
-  await page.go('https://automation-exercise.daisyladybug.com/')
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
 
-  const heading = await page.find({ role: 'heading', text: 'automation-exercise' })  // Element
-  console.log(await heading.text())
-
-  await browser.stop()
-}
-
-main()
-```
-
-Notice every step down the hierarchy is an `await`. Each call returns a promise you resolve before moving to the next level. Once you hold a `page`, most things you do are `await page.something()`. Once you hold an element, it's `await element.something()`.
-
----
-
-## Finding elements: the locator approach
-
-`page.find()` is the most important method in Vibium's API. It locates a single element on the page and returns an Element object you can interact with.
-
-The key design decision is *how* you describe the element you want. Vibium uses a locator object — a plain JavaScript object with properties that describe the element. The two most common approaches:
-
-```typescript
-// By role + text — the preferred approach
-const button = await page.find({ role: 'button', text: 'Add to Cart' })
-
-// By CSS selector — when you need structural precision
-const input = await page.find('input[name=email]')
-```
-
-The role-plus-text approach describes what the element *means*, not what it *looks like*. "Button" refers to the semantic role — it doesn't matter whether the HTML is a `<button>`, an `<a>` styled as a button, or a `<div role="button">`. The text narrows it to the specific one. CSS selectors are a fallback for form inputs or elements where semantic targeting isn't precise enough.
-
-One important detail: `page.find({ text: 'something' })` without a role returns the *outermost* DOM element containing that text. For interactive elements — buttons, links, checkboxes — always include the role.
-
----
-
-## The three categories of operations
-
-Everything you do with a Vibium page falls into one of three categories: **actions**, **captures**, and **waits**. This mental model organizes every chapter from here on.
-
-**Actions** are things you do *to* the page:
-- `page.go(url)` — navigate
-- `element.click()` — click
-- `element.fill(text)` — clear a field and type
-- `element.selectOption(value)` — choose a dropdown option
-
-**Captures** are events the browser sends *to* you:
-- `page.capture.dialog()` — intercept an alert or confirm
-- `page.capture.console()` — collect console messages
-- `page.capture.download()` — intercept a file download
-
-**Waits** block your script until a condition is true:
-- `page.find({ text })` — wait until text appears (find polls until the element exists)
-- `page._waitForURL(pattern)` — wait until the URL matches
-
-The pattern you'll use constantly: trigger an action, wait for the DOM to settle, then assert. We'll dig into that in Chapter 5.
-
----
-
-## OOP in Vibium: why the object model matters
-
-You might notice that Vibium's API is object-oriented — you call methods on objects (`page.find()`, `element.click()`) rather than passing everything as arguments to standalone functions. This is intentional, and it matters for how you write good tests.
-
-Each object in the hierarchy carries context. A `Page` object knows which browser context it belongs to. An `Element` object knows which page it came from, which DOM node it represents, and whether that node is still attached. When you call `element.click()`, Vibium doesn't re-query the DOM — it already has a reference to the exact node.
-
-This OOP model is also the foundation for the **Page Object Pattern** in Chapter 6. When you wrap a page's interactions in a class, each method on that class translates directly to one or more Vibium calls. The `ProductsPage` class you'll build has a `filterByCategory()` method that internally calls `page.find()` and `element.selectOption()`. The test doesn't know or care about the selector — it just calls `products.filterByCategory('Electronics')`. That's OOP applied to test organization.
-
----
-
-## Atomic tests
-
-Before we get to writing code, there's one more concept worth introducing: atomic tests. An atomic test does one thing and one thing only. It sets up its own state, performs its action, asserts the outcome, and tears down cleanly. It doesn't depend on another test having run before it. It doesn't leave side effects for the next test.
-
-Why does this matter? Because if Test B depends on Test A having run first, and Test A fails, now both tests fail — but only one of them is actually broken. Debugging becomes harder. Tests become order-dependent, which means you can't run them in parallel. And over time the test suite accumulates implicit dependencies that nobody can fully map.
-
-In Vibium, atomicity means: every test gets its own browser context, navigates to its own starting URL, and closes the browser in `finally`. No shared state, no leftover cookies, no assumptions about what the previous test did. This is exactly what `beforeEach` and `afterEach` in Chapter 6 enforce structurally.
-
----
-
-## Network interception
-
-One more architecture-level capability: `page.route()`. This lets you intercept HTTP requests before they leave the browser and respond with synthetic data or simulate failures.
-
-```typescript
-await page.route('**/api/products', async route => {
-  await route.fulfill({
-    status: 200,
-    body: JSON.stringify([{ id: 'prod_001', name: 'Test Product' }]),
-  })
-})
-```
-
-We'll use this in Chapter 8. For now, just know it lives at the page level and it's one of the most powerful tools for writing tests that don't depend on a live backend.
-
----
-
-## A live session
-
-Here's a complete example that touches most of what we just covered. This is close to what you'll write in Chapter 3, but I want you to see the full shape now:
-
-```typescript
-import { browser as vibium } from 'vibium'
-
-const AUT = 'https://automation-exercise.daisyladybug.com/'
-
-async function exploreApp() {
-  const browser = await vibium.start({ headless: false })
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  try {
-    await page.go(AUT)
+  await page.go(AUT)
 
-    const title = await page.title()
-    console.log('Title:', title)
-
-    const hero = await page.find({ role: 'heading', text: 'automation-exercise' })
-    console.log('Hero text:', await hero.text())
-
-    const productsLink = await page.find({ role: 'link', text: 'Products' })
-    await productsLink.click()
-
-    // Wait for URL to update after the click
-    await page._waitForURL('**/products')
-    console.log('Now at:', await page.url())
-
-  } finally {
-    await browser.stop()  // always runs, even if something threw
-  }
+  const heading = await page.find({ role: 'heading', text: 'Featured Products' })
+  console.log('Found:', await heading.text())
+} finally {
+  await browser.stop()
 }
-
-exploreApp()
 ```
 
-Run this and you'll see the browser open, navigate home, then click through to the products page. The `try/finally` pattern is something you'll write in every test in this course. `browser.stop()` in `finally` means the browser always cleans up — whether the test passed, failed, or threw an unexpected error.
+Run it:
 
-In the next chapter, we turn this foundation into a real test with assertions, proper failure handling, and a structure you can run reliably in CI. Let's go write it.
+```bash
+npm run ch02:hierarchy
+```
 
----
+```
+Found: Featured Products
+```
+
+Three things to notice:
+
+- **`await` is everywhere.** Each step takes time, and `await` says "finish this before the next line".
+- **`try` and `finally` close the browser.** The `finally` part runs even if something goes wrong. Without it, a failed script can leave a browser running.
+- **`headless` decides whether you see the window.** On your computer you do. In CI, which you'll meet in chapter 9, you don't.
+
+## Finding things
+
+`page.find()` finds one element. You describe it the way a person would:
+
+```typescript
+await page.find({ role: 'button', text: 'Add to Cart' })     // what it is, and what it says
+await page.find({ placeholder: 'Search products...' })       // the gray hint in a box
+await page.find({ text: 'Showing 12 of 12 products' })       // any text on the page
+```
+
+Start with these. They keep working when a designer changes the colors or the layout.
+
+Some elements show a symbol but have a hidden name for screen readers. The shop's plus button shows only `+`. Use `name` for those:
+
+```typescript
+await page.find({ role: 'button', name: 'Increase Wireless Headphones quantity' })
+```
+
+When nothing else fits, use a CSS selector:
+
+```typescript
+await page.find({ css: 'input[name=email]' })
+```
+
+> **Always write `{ css: ... }`.** A plain string, like `page.find('the search box')`, is treated as a description in English. If you put a CSS selector there, Vibium stops with an error that tells you what to write.
+
+**`find` waits.** If the element isn't there yet, Vibium keeps looking for up to 30 seconds. **`findAll` gives you a list**, so you can count things.
+
+**You can chain.** These do the same thing:
+
+```typescript
+const button = await page.find({ role: 'button', text: 'Add to Cart' })
+await button.click()
+
+await page.find({ role: 'button', text: 'Add to Cart' }).click()
+```
+
+## Do, wait, check
+
+Nearly every test repeats the same three steps:
+
+1. **Do** something: open a page, click, type.
+2. **Wait** for the page to react.
+3. **Check** the result.
+
+This script does the first two:
+
+<!-- code: src/ch02-architecture/02-actions-captures-waits.ts -->
+```typescript
+import { browser as vibium } from 'vibium'
+
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
+
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
+
+try {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+
+  // Action: open the shop and click a product
+  await page.go(AUT)
+  await page.find({ role: 'link', text: 'Wireless Headphones' }).click()
+
+  // Wait: the address changes to the product page
+  await page.waitForURL('**/products/prod_001')
+  console.log('Now at:', await page.url())
+
+  // Action, then wait: the button's own text tells us it worked
+  await page.find({ role: 'button', text: 'Add to Cart' }).click()
+  await page.find({ text: '✓ Added to Cart' })
+  console.log('Added to the cart.')
+} finally {
+  await browser.stop()
+}
+```
+
+In `'**/products/prod_001'`, the two stars mean "anything can come before this".
 
 ## Exercise
 
-Write a script called `02-explore.ts` that walks the full Browser → Context → Page → Element hierarchy and logs something at each level:
+Write a script that:
 
-1. Create a browser with `headless: false`
-2. Create a context and a page
-3. Navigate to `automation-exercise.daisyladybug.com`
-4. Log the page title using `page.title()`
-5. Find the "Products" navigation link using `{ role: 'link', text: 'Products' }` and log its `href` attribute
-6. Click the link and wait for `page._waitForURL('**/products')`
-7. Log the new URL with `page.url()`
-8. Find the first product link on the page and log its text
-9. Close the browser in `finally`
+1. Opens the shop and prints the page title.
+2. Finds the Products link and prints where it goes. Use `attr('href')`.
+3. Clicks it and waits for the address to change.
+4. Prints the name of the first product. You'll need CSS: `a[href*="/products/prod_"] h3`.
 
-Expected terminal output: the homepage title, the Products href, the products URL, and one product name — all in sequence with no errors.
-
----
+Stuck, or finished? Compare with [the solution](../exercises/ch02/solution.ts). It runs as it is: `npx tsx exercises/ch02/solution.ts`.
 
 ## Quiz
 
-**1.** What is the correct order of the Vibium object hierarchy?
+**1.** Two contexts in the same browser share:
 
-- A. Context → Browser → Element → Page
-- B. Page → Browser → Context → Element
-- C. Browser → Context → Page → Element
-- D. Browser → Page → Context → Element
+- A. Cookies, but not carts
+- B. Everything
+- C. Nothing
+- D. Only the current page
 
-**2.** Two `BrowserContext` objects created from the same browser instance:
+**2.** Which line finds an element with a CSS selector?
 
-- A. Share cookies and localStorage
-- B. Share authentication state but not cookies
-- C. Are completely isolated — no shared state
-- D. Run in separate browser processes
+- A. `page.find({ css: '.price' })`
+- B. `page.find('.price')`
+- C. `page.css('.price')`
+- D. `page.find({ text: '.price' })`
 
-**3.** `page.find({ text: 'Add to Cart' })` without a `role` key returns:
+**3.** The element you want appears two seconds after the page loads. What does `find` do?
 
-- A. All elements on the page containing that text
-- B. The innermost element containing that text
-- C. The outermost element containing that text
-- D. An error, because `role` is required
+- A. Fails right away
+- B. Returns `null`
+- C. Reloads the page
+- D. Keeps looking until it appears
 
-**4.** Which of these is a Vibium "capture" rather than an action or wait?
+**4.** Why is `browser.stop()` inside `finally`?
 
-- A. `page.go(url)`
-- B. `page.find({ text })`
-- C. `element.click()`
-- D. `page.capture.dialog('accept')`
+- A. It runs faster there
+- B. It runs even when a step fails
+- C. Vibium requires it
+- D. It saves a recording
 
-**5.** Why does `browser.stop()` belong in a `finally` block rather than at the end of the `try` block?
+<details>
+<summary>Show the answers</summary>
 
-- A. `finally` runs faster than `try`
-- B. `finally` runs whether the test passes, fails, or throws — ensuring the browser always closes
-- C. The Vibium API requires it
-- D. It prevents the daemon from restarting
+1. **C.** Each context is separate, like two private windows.
+2. **A.** A plain string is read as an English description.
+3. **D.** By default it looks for up to 30 seconds.
+4. **B.** Otherwise a failure would skip it and leave the browser open.
 
-**Answers:** 1-C, 2-C, 3-C, 4-D, 5-B
+</details>
 
 ---
 
-## Solution
-
-```typescript
-import { browser as vibium } from 'vibium'
-
-const AUT = 'https://automation-exercise.daisyladybug.com'
-
-async function main() {
-  const browser = await vibium.start({ headless: false })
-  const context = await browser.newContext()
-  const page = await context.newPage()
-
-  try {
-    // Level 1: Browser — created above
-    // Level 2: Context — created above
-    // Level 3: Page
-    await page.go(AUT)
-    console.log('Title:', await page.title())
-
-    // Level 4: Element
-    const productsLink = await page.find({ role: 'link', text: 'Products' })
-    console.log('Products href:', await productsLink.attr('href'))
-
-    await productsLink.click()
-    await page._waitForURL('**/products')
-    console.log('URL:', await page.url())
-
-    const firstProduct = await page.find('a[href*="/products/prod_"]')
-    console.log('First product:', await firstProduct.text())
-  } finally {
-    await browser.stop()
-  }
-}
-
-main()
-```
-
-Expected terminal output:
-```
-Title: automation-exercise | E-commerce Testing Sandbox
-Products href: /products
-URL: https://automation-exercise.daisyladybug.com/products
-First product: Wireless Headphones
-```
+Next: [Your first test](03-first-test.md)

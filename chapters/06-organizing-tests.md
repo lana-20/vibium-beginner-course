@@ -1,238 +1,182 @@
-# Chapter 6: Organizing Tests
+# 6. Organizing tests
 
-Every chapter so far has been standalone scripts — one file, one function, one `async function main()`. That's the right way to learn. But as your test suite grows, standalone scripts create real problems: every file manages its own browser, there's no shared reporting, running all tests means running each file manually. More importantly, if tests share browser state, you get flakiness that's very hard to debug.
+You now have a folder of scripts. Each one starts its own browser, and the same selectors are copied all over. If the shop changes its search box, you'll be editing ten files.
 
-This chapter is about building a proper test framework. We'll introduce Vitest as a test runner, look at how `beforeEach` and `afterEach` enforce the atomicity principle we talked about in Chapter 2, introduce the Page Object Pattern for organizing selectors and interactions, and talk through the OOP and DRY principles that make a test codebase maintainable as it grows.
+Two ideas fix this: a **test runner** and **page objects**.
 
----
+## A test runner
 
-## What's wrong with standalone scripts
-
-Let me be specific about the problem. Here's a typical issue: you have five test files for the products page. Each one contains `page.find('select:first-of-type')` — the category dropdown selector. The app redesigns and the category select is now inside a `<form>` wrapper, so the correct selector is `form select:first-of-type`. You now update five files. You miss one. That test fails silently for weeks until someone notices.
-
-That's the DRY problem: **Don't Repeat Yourself**. Duplication of selectors, duplication of setup code, duplication of assertions — every duplicate is a liability. When the app changes, you pay for every copy.
-
-The solution is to centralize things that change together. Selectors for a page should live in one place. Browser setup should run from one definition. That's what we're building in this chapter.
-
----
-
-## Installing Vitest
-
-If you haven't already:
+[Vitest](https://vitest.dev) finds your tests, runs them and reports the results. Add it to your project:
 
 ```bash
 npm install --save-dev vitest
 ```
 
-Add a `vitest.config.ts` to your project root:
+Create `vitest.config.ts`:
 
 ```typescript
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    globals: false,
     testTimeout: 60_000,
     hookTimeout: 30_000,
-  }
+  },
 })
 ```
 
-The `testTimeout` of 60 seconds covers the full browser lifecycle of a typical test. `hookTimeout` of 30 seconds covers `beforeEach` and `afterEach`. Update `package.json`:
+Vitest stops a test after 5 seconds unless you change that. Browser tests often need longer.
 
-```json
-"scripts": {
-  "test": "vitest run",
-  "test:watch": "vitest"
-}
-```
+It adds three words you'll use all the time:
 
-Test files live in `src/` and follow the naming pattern `*.test.ts`. Vitest discovers them automatically.
+- **`describe`** groups tests.
+- **`it`** is one test. Its name should finish the sentence "it…".
+- **`expect`** is a check, like `assert`.
 
----
+And four moments when your code can run:
 
-## beforeEach and afterEach — enforcing atomic tests
+| | Runs | Use it to |
+|---|---|---|
+| `beforeAll` | Once, at the start | Start the browser |
+| `beforeEach` | Before every test | Open a new context and page |
+| `afterEach` | After every test, even a failed one | Close the context |
+| `afterAll` | Once, at the end | Stop the browser |
 
-The `beforeEach` and `afterEach` hooks are Vitest's mechanism for shared setup and teardown. Combined with Vibium, they enforce the atomicity principle structurally rather than by convention.
+Starting a browser is slow. Opening a context is quick, and it still gives each test its own cookies and an empty cart. So we share the browser, never the context.
 
-Here's the pattern:
+## Page objects
 
+A page object is a class that knows its way around one page. Selectors live here and nowhere else:
+
+<!-- code: src/ch06-organizing/pages/ProductsPage.ts -->
 ```typescript
-import { describe, it, beforeEach, afterEach, expect } from 'vitest'
-import { browser as vibium } from 'vibium'
+import type { Page } from 'vibium'
 
-describe('Products page', () => {
-  let browser: Awaited<ReturnType<typeof vibium.start>>
-  let page: any
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
+const CARDS = { css: 'a[href*="/products/prod_"]' }
 
-  beforeEach(async () => {
-    browser = await vibium.start({ headless: true })
-    const context = await browser.newContext()
-    page = await context.newPage()
-  })
-
-  afterEach(async () => {
-    await browser.stop()
-  })
-
-  it('shows 12 products by default', async () => {
-    await page.go(`${AUT}/products`)
-    expect((await page.findAll('a[href*="/products/prod_"]')).length).toBe(12)
-  })
-
-  it('filters to 3 products when Electronics selected', async () => {
-    await page.go(`${AUT}/products`)
-    const select = await page.find('select:first-of-type')
-    await select.selectOption('Electronics')
-    await page.find({ text: 'Showing 3 of 12 products' })
-    expect(await page.find({ text: 'Showing 3 of 12 products' })).toBeTruthy()
-  })
-})
-```
-
-Every `it()` block gets a fresh browser and a new page. `beforeEach` runs before each one; `afterEach` closes the browser after. The second test has no way to be contaminated by the first — they each start from a clean slate.
-
-This is what **atomic tests** look like in practice. We defined atomicity in Chapter 2: a test does one thing, sets up its own state, and tears down cleanly. `beforeEach`/`afterEach` enforce this structurally. You don't have to remember to do it — the framework does it for you.
-
-If `afterEach` throws or the test crashes, the browser still gets closed because `afterEach` is always invoked. Compare this to putting `browser.stop()` at the end of an `it` block — if the test throws, you skip the close and leak a browser process.
-
----
-
-## OOP and the Page Object Pattern
-
-Now let's address the DRY problem. The solution is the **Page Object Pattern**, and it's one of the most important ideas in professional test automation.
-
-Here's the core concept: a Page Object is a class that represents one page (or a section of a page) in your application. It knows the selectors. It knows the interactions. Tests call its methods. Tests never touch selectors directly.
-
-Why a *class*? Because this is where OOP principles pay off in test code. A class bundles related state and behavior together:
-
-- The selectors for the products page belong together. They change together when the page changes.
-- The actions on the products page (search, filter, sort) belong together. They're all operations on the same page.
-- The page object *encapsulates* this — it hides the implementation details and exposes a clean interface.
-
-This maps directly to **Single Responsibility Principle**: the `ProductsPage` class has one job — representing the products page. Tests have one job — asserting on outcomes. Neither reaches into the other's territory.
-
-Here's what a `ProductsPage` looks like:
-
-```typescript
-// src/ch06-organizing/pages/ProductsPage.ts
 export class ProductsPage {
-  private readonly AUT = 'https://automation-exercise.daisyladybug.com'
-
-  constructor(private page: any) {}
+  constructor(private page: Page) {}
 
   async goto() {
-    await this.page.go(`${this.AUT}/products`)
+    await this.page.go(`${AUT}/products`)
   }
 
   async search(query: string) {
-    const input = await this.page.find("input[placeholder='Search products...']")
+    const input = await this.page.find({ placeholder: 'Search products...' })
     await input.fill(query)
   }
 
   async filterByCategory(category: string) {
-    const select = await this.page.find('select:first-of-type')
+    const select = await this.page.find({ css: 'select:has(option[value="Electronics"])' })
     await select.selectOption(category)
   }
 
   async sortBy(option: string) {
-    const select = await this.page.find('select:last-of-type')
+    const select = await this.page.find({ css: 'select:has(option[value="price-low"])' })
     await select.selectOption(option)
   }
 
+  async waitForCount(count: number) {
+    await this.page.find({ text: `Showing ${count} of 12 products` })
+  }
+
   async productCount() {
-    return (await this.page.findAll('a[href*="/products/prod_"]')).length
+    return (await this.page.findAll(CARDS)).length
   }
 
   async isProductVisible(name: string) {
-    const el = await this.page.find({ text: name })
-    return el.isVisible()
+    const matches = await this.page.findAll({ text: name }, { timeout: 1000 })
+    return matches.length > 0 && matches[0].isVisible()
+  }
+
+  async clickProduct(name: string) {
+    const card = await this.page.find({ role: 'link', text: name })
+    await card.click()
   }
 }
 ```
 
-The `page` object is injected through the constructor — we don't create it inside the class. This is **dependency injection**, another OOP principle: the class receives what it needs rather than creating it. The test creates the browser and page, then passes them in. This makes the class testable and keeps the lifecycle in one place.
+The cart gets one too:
 
-Now look at how clean the test becomes:
-
+<!-- code: src/ch06-organizing/pages/CartPage.ts -->
 ```typescript
-it('search finds a product by name', async () => {
-  const products = new ProductsPage(page)
-  await products.goto()
-  await products.search('yoga')
-  expect(await products.isProductVisible('Yoga Mat')).toBe(true)
-  expect(await products.isProductVisible('Wireless Headphones')).toBe(false)
-})
-```
+import type { Page } from 'vibium'
 
-There's no CSS selector in the test. There's no implementation detail. The test reads like a description of user behavior: "go to products, search for yoga, check that Yoga Mat is visible and Wireless Headphones is not."
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
-When the selector for the search input changes, you update one line in `ProductsPage.ts`. Done. Every test that uses `search()` benefits automatically.
-
----
-
-## The CartPage object
-
-Here's the `CartPage` for completeness. Notice the same pattern — constructor injection, domain-language method names:
-
-```typescript
-// src/ch06-organizing/pages/CartPage.ts
 export class CartPage {
-  private readonly AUT = 'https://automation-exercise.daisyladybug.com'
-
-  constructor(private page: any) {}
+  constructor(private page: Page) {}
 
   async goto() {
-    await this.page.go(`${this.AUT}/cart`)
+    await this.page.go(`${AUT}/cart`)
   }
 
   async itemCount() {
-    const el = await this.page.find('.cart-summary')
-    return el.text()
+    const count = await this.page.find({ css: 'main h1 + p' })
+    return count.text()
   }
 
   async subtotal() {
-    const el = await this.page.find('.cart-subtotal')
-    return el.text()
+    const value = await this.page.find({ css: 'aside[aria-label="Order summary"] span + span' })
+    return value.text()
   }
 
   async increaseQuantity(productName: string) {
-    const btn = await this.page.find({
-      role: 'button',
-      text: `Increase ${productName} quantity`,
-    })
+    const btn = await this.page.find({ role: 'button', name: `Increase ${productName} quantity` })
     await btn.click()
+  }
+
+  async decreaseQuantity(productName: string) {
+    const btn = await this.page.find({ role: 'button', name: `Decrease ${productName} quantity` })
+    await btn.click()
+  }
+
+  async proceedToCheckout() {
+    const link = await this.page.find({ role: 'link', text: 'Proceed to Checkout' })
+    await link.click()
   }
 }
 ```
 
----
+Two habits keep page objects healthy:
 
-## A complete organized test suite
+- **Name methods after what people do.** `search('yoga')`, not `fillInput('yoga')`.
+- **Keep checks in the tests.** The page object says how many products there are. The test decides whether that's right.
 
-Here's how all of this comes together in a real test file:
+Don't write methods in advance. Add one when a test needs it.
 
+## The suite
+
+<!-- code: src/ch06-organizing/tests/products.test.ts -->
 ```typescript
-// src/ch06-organizing/tests/products.test.ts
-import { describe, it, beforeEach, afterEach, expect } from 'vitest'
-import { browser as vibium } from 'vibium'
+import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest'
+import { browser as vibium, type Browser, type BrowserContext, type Page } from 'vibium'
 import { ProductsPage } from '../pages/ProductsPage'
 import { CartPage } from '../pages/CartPage'
 
-const AUT = 'https://automation-exercise.daisyladybug.com'
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
 describe('Products page', () => {
-  let browser: Awaited<ReturnType<typeof vibium.start>>
-  let page: any
+  let browser: Browser
+  let context: BrowserContext
+  let page: Page
+
+  beforeAll(async () => {
+    browser = await vibium.start({ headless: process.env.CI === 'true' })
+  })
+
+  afterAll(async () => {
+    await browser.stop()
+  })
 
   beforeEach(async () => {
-    browser = await vibium.start({ headless: true })
-    const context = await browser.newContext()
+    context = await browser.newContext()
     page = await context.newPage()
   })
 
   afterEach(async () => {
-    await browser.stop()
+    await context.close()
   })
 
   it('shows 12 products by default', async () => {
@@ -245,279 +189,103 @@ describe('Products page', () => {
     const products = new ProductsPage(page)
     await products.goto()
     await products.filterByCategory('Electronics')
-    await page.find({ text: 'Showing 3 of 12 products' })
+    await products.waitForCount(3)
     expect(await products.isProductVisible('Wireless Headphones')).toBe(true)
+    expect(await products.isProductVisible('Blue Cotton T-Shirt')).toBe(false)
   })
 
   it('search finds a product by name', async () => {
     const products = new ProductsPage(page)
     await products.goto()
     await products.search('yoga')
+    await products.waitForCount(1)
     expect(await products.isProductVisible('Yoga Mat')).toBe(true)
     expect(await products.isProductVisible('Wireless Headphones')).toBe(false)
+  })
+
+  it('navigates to product detail on click', async () => {
+    const products = new ProductsPage(page)
+    await products.goto()
+    await products.clickProduct('Wireless Headphones')
+    await page.waitForURL('**/products/prod_001')
+    expect((await page.url()).includes('/products/prod_001')).toBe(true)
   })
 
   it('adds a product to cart', async () => {
     await page.go(`${AUT}/products/prod_001`)
     const addBtn = await page.find({ role: 'button', text: 'Add to Cart' })
     await addBtn.click()
+    await page.find({ text: '✓ Added to Cart' })
 
     const cart = new CartPage(page)
     await cart.goto()
     expect(await cart.itemCount()).toBe('1 item · 1 product')
+    expect(await cart.subtotal()).toBe('$79.99')
   })
 })
 ```
 
-Run it:
+Read the search test aloud: go to products, search for yoga, wait for one result, expect Yoga Mat. You don't need to know any CSS to follow it.
 
 ```bash
-npm test
+npm run ch06:suite
 ```
 
-You'll see output like this:
+A failure names the test and shows both values. This one was made to fail on purpose:
 
 ```
- ✓ src/ch06-organizing/tests/products.test.ts (4 tests) 22s
-
- Test Files  1 passed (1)
-      Tests  4 passed (4)
-   Start at  14:32:11
-   Duration  23.5s
+ × Smoke tests > lists 12 products 858ms
+   → expected [ …(12) ] to have a length of 11 but got 12
 ```
 
-Every test ran with a fresh browser, in isolation, against a clean page state. If one test fails, the others still run. A failing test looks like this:
+## What runs at the same time?
 
+Vitest runs test **files** side by side, and the tests inside one file one after another. So each file needs its own browser, which `beforeAll` takes care of. Tests that depend on each other will break sooner or later, so keep each one independent.
+
+To check yours, run one test on its own:
+
+```bash
+npx vitest run -t "adds a product to cart"
 ```
- ✗ Products page > shows 12 products by default 6211ms
-   → AssertionError: expected 11 to be 12
-
- Test Files  1 failed (1)
-      Tests  1 failed | 3 passed (4)
-   Duration  23.4s
-```
-
-The test name tells you exactly which case failed. The assertion message tells you what was expected. No log scanning needed.
-
----
-
-## Framework architecture recap
-
-Let's zoom out for a second. What we've built in this chapter is a real test framework, and it applies three foundational principles:
-
-**OOP**: Page Objects are classes. They bundle state (the page reference) and behavior (the interaction methods) together. This is how OOP makes code more maintainable — changes in one place propagate everywhere automatically.
-
-**DRY**: Every selector appears exactly once, in the relevant Page Object. Every browser setup appears once, in `beforeEach`. No duplication.
-
-**Atomic tests**: Every test is independent. `beforeEach`/`afterEach` enforce this structurally. You cannot write a test that depends on another test's state, because there is no shared state.
-
-**Single Responsibility**: Page Objects handle selectors and interactions. Test functions handle assertions and test intent. Neither does the other's job.
-
----
-
-## Parallel contexts: multiple tabs, one browser
-
-Playwright runs tests in parallel across multiple worker processes, each with their own browser instance. Vibium can achieve a similar result within a single browser process using multiple `BrowserContext` objects. Each context is fully isolated — its own cookies, storage, and auth state — and can run an independent `Page`.
-
-Here's what that looks like. Two users interacting with the app simultaneously, in the same browser process, without interfering with each other:
-
-```typescript
-const browser = await vibium.start({ headless: true })
-
-// Two isolated contexts — like two separate incognito windows
-const [ctx1, ctx2] = await Promise.all([
-  browser.newContext(),
-  browser.newContext(),
-])
-
-const [page1, page2] = await Promise.all([
-  ctx1.newPage(),
-  ctx2.newPage(),
-])
-
-// Both run in parallel — they share no state whatsoever
-await Promise.all([
-  page1.go(`${AUT}/products`),
-  page2.go(`${AUT}/cart`),
-])
-
-await browser.stop()
-```
-
-Within a Vitest suite, Vitest handles this for you — each `it` block gets its own `beforeEach`-created context, and Vitest runs tests concurrently. But if you need to orchestrate multiple browser sessions *within a single test* — for example, testing a real-time feature where two users must be active simultaneously — the multi-context pattern is the right approach. Two contexts, one browser, complete isolation between them.
-
----
-
-## Using vibium.record() inside Vitest
-
-In Chapter 3 you saw `vibium.record()` in a standalone script — swap `vibium.start()` for `vibium.record()`, call `stop()` at the end, log the URL. In a Vitest suite, the lifecycle is managed by `beforeEach`/`afterEach`, not by a single function that runs top to bottom. Here's how to wire it in:
-
-```typescript
-import { browser as vibium } from 'vibium'
-import { beforeEach, afterEach } from 'vitest'
-import type { Browser, Page } from 'vibium'
-
-let browser: Browser
-let page: Page
-let stopRecording: (() => Promise<string>) | null = null
-
-beforeEach(async () => {
-  const recording = await vibium.record({ headless: true })
-  browser = recording.browser
-  stopRecording = recording.stop
-  const context = await browser.newContext()
-  page = await context.newPage()
-})
-
-afterEach(async () => {
-  await browser.stop()
-  if (stopRecording) {
-    const url = await stopRecording()
-    console.log('Recording:', url)
-    stopRecording = null
-  }
-})
-```
-
-Two things to notice. First, `stop()` is called *after* `browser.stop()` — the browser must close before the recording can be finalized and uploaded. Second, `stopRecording` is held in the outer scope so `afterEach` can reach it regardless of whether the test passed or failed.
-
-In CI, the recording URL appears in the step logs. When a test fails, open the URL and scrub to the failing assertion. You'll see exactly what was on screen at that moment — which DOM node was missing, which value was wrong, which element wasn't visible. This is the complete observability loop: Vitest reports which test failed, the recording shows why.
-
-For day-to-day local development, keep `vibium.start()` — you can watch the browser directly. Switch the suite to `vibium.record()` when you're debugging a CI-only failure or want a permanent record of a test run.
-
-In the next chapter we'll look at captures — intercepting browser dialogs, console output, and file downloads. These are the scenarios that require the most careful timing, and we'll see a pattern that looks a bit different from what we've done so far.
-
----
 
 ## Exercise
 
-Add a `CartPage` class to the page objects you built in this chapter. It should have at least three methods:
+Write a Vitest test that uses `CartPage`. Add headphones, press plus, press minus, and check that the subtotal is back to `$79.99`. Think about what to wait for after each press.
 
-1. `goto()` — navigates to `/cart`
-2. `getItemCount()` — returns the text of the cart item count element
-3. `getSubtotal()` — returns the text of the subtotal value element
-
-Then write a Vitest test file with two tests that use both `ProductsPage` and `CartPage`:
-
-1. **`searches and finds a product`** — uses `ProductsPage` to search for `'yoga'`, asserts `'Yoga Mat'` is visible
-2. **`adds a product and checks cart`** — navigates to a product detail page, clicks "Add to Cart", creates a `CartPage`, calls `goto()`, and asserts `getItemCount()` is not empty
-
-Use `beforeEach`/`afterEach` for browser lifecycle. Every assertion must have a label.
-
----
+Stuck, or finished? Compare with [the solution](../exercises/ch06/solution.test.ts). Run it with `npx vitest run exercises/ch06`.
 
 ## Quiz
 
-**1.** The main purpose of a Page Object class is:
+**1.** Why open a new context for every test?
 
-- A. To run tests faster by caching DOM lookups
-- B. To centralize selectors and interaction logic so tests don't hardcode them
-- C. To replace `beforeEach` and `afterEach`
-- D. To add type safety to assertion calls
+- A. It’s required by Vitest
+- B. It makes the browser start faster
+- C. So one test’s cart can’t affect another
+- D. To run tests in parallel
 
-**2.** `beforeEach` and `afterEach` in Vitest enforce test atomicity by:
+**2.** The shop renames its search box. With page objects, what do you change?
 
-- A. Running tests sequentially so they cannot interfere
-- B. Creating a fresh browser context before each test and closing it after
-- C. Resetting the application state on the server
-- D. Skipping tests that depend on each other
+- A. One method in `ProductsPage`
+- B. Every test that searches
+- C. `vitest.config.ts`
+- D. Nothing
 
-**3.** A Vitest test is identified in output by:
+**3.** Where should `expect(...)` go?
 
-- A. The test file name only
-- B. The `describe` block name and the `it` string, combined
-- C. The line number of the `it` call
-- D. The variable name of the `page` object
+- A. In the page object
+- B. In `beforeEach`
+- C. In the config file
+- D. In the test
 
-**4.** The Page Object Pattern follows Single Responsibility by ensuring:
+<details>
+<summary>Show the answers</summary>
 
-- A. Each test file imports exactly one Page Object
-- B. Selectors live in Page Objects and assertions live in test functions
-- C. Page Objects never use `async/await`
-- D. Tests cannot share Page Object instances
+1. **C.** Each context starts with no cookies and an empty cart.
+2. **A.** That’s the point of keeping selectors in one place.
+3. **D.** Page objects describe the page. Tests decide what’s right.
 
-**5.** `Promise.all([ctx1.newPage(), ctx2.newPage()])` is useful when you need to:
-
-- A. Run two tests in the same browser context
-- B. Create two pages that share cookies
-- C. Simulate two independent users acting simultaneously in one browser
-- D. Run Vitest tests in parallel processes
-
-**Answers:** 1-B, 2-B, 3-B, 4-B, 5-C
+</details>
 
 ---
 
-## Solution
-
-```typescript
-// src/ch06-organizing-tests/pages/CartPage.ts
-import type { Page } from 'vibium'
-
-const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
-
-export class CartPage {
-  constructor(private page: Page) {}
-
-  async goto() {
-    await this.page.go(`${AUT}/cart`)
-  }
-
-  async getItemCount() {
-    const summary = await this.page.find('.cart-summary-count, [class*="count"]')
-    return summary.text()
-  }
-
-  async getSubtotal() {
-    const el = await this.page.find('[class*="subtotal"], [data-testid="subtotal"]')
-    return el.text()
-  }
-}
-```
-
-```typescript
-// src/ch06-organizing-tests/cart.test.ts
-import { browser as vibium } from 'vibium'
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import type { Browser, Page } from 'vibium'
-import { ProductsPage } from './pages/ProductsPage'
-import { CartPage } from './pages/CartPage'
-
-const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
-
-let browser: Browser
-let page: Page
-
-beforeEach(async () => {
-  browser = await vibium.start({ headless: process.env.CI === 'true' })
-  const context = await browser.newContext()
-  page = await context.newPage()
-})
-
-afterEach(async () => {
-  await browser.stop()
-})
-
-describe('Products and Cart', () => {
-  it('searches and finds a product', async () => {
-    const products = new ProductsPage(page)
-    await products.goto()
-    await products.search('yoga')
-    const yogaMat = await page.find({ text: 'Yoga Mat' })
-    expect(await yogaMat.isVisible()).toBe(true)
-  })
-
-  it('adds a product and checks cart', async () => {
-    await page.go(`${AUT}/products/prod_001`)
-    const addBtn = await page.find({ role: 'button', text: 'Add to Cart' })
-    await addBtn.click()
-
-    const cart = new CartPage(page)
-    await cart.goto()
-    // wait for cart to render
-    const summary = await page.find({ text: '1 item' })
-    expect(await summary.isVisible()).toBe(true)
-  })
-})
-```
-
-> **Note on `getItemCount()` and `getSubtotal()`:** The exact selector for cart totals depends on the app's DOM structure. Use the Vibium CLI (`vibium find text "1 item"`) against the live cart page to find the exact element and update the selectors accordingly.
+Next: [Events](07-captures.md)

@@ -1,27 +1,20 @@
-# Chapter 10: The GitHub Actions Workflow
+# 10. GitHub Actions
 
-In the previous chapter we covered the local CI setup — headless mode, daemon lifecycle, env vars, recordings. This chapter puts it all together into the GitHub Actions workflow that runs your suite on every push, and shows you exactly how to watch it run.
+*Bonus chapter. You need a GitHub account.*
 
----
+In this chapter, GitHub runs your tests every time you push.
 
-## GitHub Actions in 60 seconds
+## The words
 
-If you haven't used GitHub Actions before, here's the minimum you need to know.
+- A **workflow** is a file that says what to run, and when.
+- A **job** runs on a fresh computer that GitHub lends you, called a **runner**.
+- A **step** is one command, or a ready-made **action**.
 
-A **workflow** is a YAML file in `.github/workflows/` in your repository. GitHub runs it automatically in response to events you define — for us, a push to `main` or a pull request targeting `main`. The `on:` key defines these triggers.
+## The whole file
 
-A workflow contains **jobs**. Each job runs on a **runner** — a temporary virtual machine GitHub spins up and discards when the job finishes. The `runs-on:` key specifies the operating system.
+Save this as `.github/workflows/tests.yml`:
 
-A job contains **steps**, which run sequentially. Each step either uses a pre-built action (`uses: actions/checkout@v4`) or runs a shell command (`run: npm ci`). Steps can pass data to each other through environment variables.
-
-That's the whole model. Everything else in this chapter is Vibium-specific configuration layered on top of it.
-
----
-
-## The complete GitHub Actions workflow
-
-Create `.github/workflows/tests.yml` in your repository:
-
+<!-- code: .github/workflows/tests.yml -->
 ```yaml
 name: Tests
 
@@ -29,177 +22,110 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    container: ghcr.io/lana-20/vibium-ci:latest
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: 24
+          cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install packages and Chrome
+        run: |
+          npm ci
+          npx vibium install
 
-      - name: Start Vibium daemon
-        run: vibium daemon start
-        env:
-          HOME: /root
+      - name: Let Chrome use its sandbox
+        run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
-      - name: Run tests
+      - name: Check types and lessons
+        run: |
+          npm run typecheck
+          npm run lessons:check
+
+      - name: Run the tests
         run: npm run test:ci
         env:
-          CI: true
-          HOME: /root
           AUT_BASE_URL: ${{ vars.AUT_BASE_URL }}
 
-      - name: Stop Vibium daemon
-        if: always()
-        run: vibium daemon stop
-        env:
-          HOME: /root
+      - name: Save recordings of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recordings
+          path: recordings/
+          if-no-files-found: ignore
 ```
 
-Walk through it step by step.
+That's all of it. Here are the parts that need explaining.
 
-**`container: ghcr.io/lana-20/vibium-ci:latest`** tells GitHub Actions to run every step inside a pre-built Docker image rather than directly on the runner. That image already has Chrome downloaded and patched. When the job starts, Chrome is ready immediately — no download, no setup step. Chapter 11 explains how that image is built.
+**`npm ci` brings the browser.** Installing Vibium also downloads the matching Chrome, as it did on your computer. The next step, `vibium install`, does nothing if Chrome is already there. If the download was skipped or failed, it tries again and shows you the error.
 
-**`HOME: /root`** appears on every step that touches Vibium. The CI image was built as root, so Chrome lives at `/root/.cache/vibium`. GitHub Actions containers run with a non-root user by default, so each step that invokes Vibium must override `HOME` to point to the right directory.
+**The sandbox line.** Chrome keeps web pages in a sandbox, so a bad page can't touch the rest of the computer. Recent versions of Ubuntu block a feature the sandbox needs, and Chrome won't start. This line allows it again on the runner, which is thrown away afterwards. Many guides turn the sandbox off with `--no-sandbox` instead. Keep it on when you can.
 
-**`workflow_dispatch`** makes the workflow manually triggerable from the Actions tab — useful when you want to re-run without pushing a commit.
+**`if: failure()`** saves the recordings from chapter 9, but only when a test fails. You'll find them at the bottom of the run's page, under Artifacts.
 
-**`AUT_BASE_URL`** comes from your repo's Settings → Secrets and variables → Actions → Variables tab. Leave it unset to use the default; set it to point tests at a different environment (staging, preview, local tunnel).
+**`vars.AUT_BASE_URL`** is optional. Set it in your repository under Settings → Secrets and variables → Actions → Variables. Passwords and keys go under Secrets, never Variables, because variables can appear in the logs.
 
-**`npm run test:ci`** uses the verbose reporter (`vitest run --reporter=verbose`) so each test name appears individually in the log output.
+## Watch it run
 
----
+1. Commit the file and push.
+2. Open your repository on GitHub and choose the **Actions** tab.
+3. Click the run, then the job, to follow each step.
 
-## Watching it run
+Now break a test on purpose and push that. Find the red step, read the message, download the recording and open it at [player.vibium.dev](https://player.vibium.dev). Then fix it and watch it go green.
 
-Push the workflow file and open your repository on github.com. Click the **Actions** tab. You'll see the workflow run start within seconds.
+## Good habits
 
-Click into the run. You'll see each step execute in real time: checkout → setup-node → install → daemon start → tests → daemon stop. Green checkmarks as each step completes.
-
-Click into the "Run tests" step to see Vitest output. In verbose mode it prints each test name and its pass/fail status — you can see exactly which tests ran and which failed without reading the whole log.
-
----
-
-## Deliberately breaking a test
-
-The best way to understand the CI feedback loop is to see it fail. Change one assertion in your test suite to something wrong — assert the page title equals `"wrong title"`. Push. Watch the Actions tab go red.
-
-Click into the failing step. You'll see Vitest output with the failure message and the recording URL (if you added `vibium.record()` in Chapter 9). Open the recording at `player.vibium.dev`, scrub to the failing assertion, and read the DOM panel. It shows exactly what the browser had on screen at the moment the test failed.
-
-Revert the change. Push. Watch it go green. That sequence — push, fail, record, fix, green — is the CI feedback loop you'll use for the rest of your career. Get comfortable with it now.
-
----
+- **Fix a red run before you add anything.** Once people get used to red, they stop looking.
+- **Don't add retries to hide flaky tests.** Go back to chapter 5 and find the missing wait.
+- **Keep it quick.** People wait for five minutes. They don't wait for forty.
 
 ## Exercise
 
-Set up GitHub Actions for your course project and run through the full feedback loop:
-
-1. Create `.github/workflows/tests.yml` with the workflow from this chapter
-2. Push it to your GitHub repo and confirm the Actions tab shows a green run
-3. Intentionally break one test (wrong expected title), push, confirm the run goes red
-4. Find the failing step in the Actions log and read the Vitest error output
-5. If you added recording in Chapter 9, find the `player.vibium.dev` URL and open it
-6. Revert the break, push, confirm the run goes green
-
-After completing this, you have a working CI pipeline. Every future push will run your test suite automatically.
-
----
+Set this up in your own repository. You're done when you've seen a green run, a red run, and a recording from the red one.
 
 ## Quiz
 
-**1.** What does the `container:` key in a GitHub Actions job do?
+**1.** Where does Chrome come from in this workflow?
 
-- A. Runs each test in an isolated Docker container
-- B. Tells GitHub to run every step inside a specified Docker image instead of on the bare runner
-- C. Builds a Docker image as part of the job
-- D. Restricts the job to specific runner labels
+- A. GitHub’s own copy
+- B. `npm ci` downloads the version that goes with Vibium
+- C. You upload it
+- D. A Docker image
 
-**2.** Why does `HOME: /root` appear on the daemon start, test, and daemon stop steps?
+**2.** When are the recordings uploaded?
 
-- A. It sets the working directory for the step
-- B. GitHub Actions containers use a non-root user; Vibium's Chrome is at `/root/.cache/vibium`, so `HOME` must be overridden for each step that calls Vibium
-- C. It is required by `npm ci`
-- D. Without it, the daemon starts as a different user
+- A. On every run
+- B. Once a week
+- C. When a test fails
+- D. Never: you copy them by hand
 
-**3.** `workflow_dispatch:` in the `on:` block allows:
+**3.** Your tests need a password for a test account. Where does it go?
 
-- A. Running the workflow on a schedule
-- B. Triggering the workflow manually from the Actions tab without a push
-- C. Running on pull requests only
-- D. Running the workflow inside a Docker container
+- A. Secrets
+- B. Variables
+- C. The workflow file
+- D. `package.json`
 
-**4.** The `AUT_BASE_URL` variable is set under Settings → Variables rather than Secrets because:
+<details>
+<summary>Show the answers</summary>
 
-- A. Variables run faster than secrets in CI
-- B. Base URLs are not sensitive — they can be visible in logs; secrets are for credentials
-- C. Secrets are not available to `vars.*` syntax
-- D. Variables are required for container jobs; secrets are not
+1. **B.** A runner starts empty, so this happens on every run.
+2. **C.** That’s what `if: failure()` means.
+3. **A.** GitHub hides secrets in the logs.
 
-**5.** `npm run test:ci` uses `--reporter=verbose` in CI because:
+</details>
 
-- A. The default reporter fails on Linux
-- B. Verbose output prints each test name and status individually, making log scanning faster when looking for a specific failure
-- C. It is required by the Vitest container integration
-- D. Verbose mode retries flaky tests automatically
+---
 
-**Answers:** 1-B, 2-B, 3-B, 4-B, 5-B
-
-## Solution
-
-The solution for this chapter is the `.github/workflows/tests.yml` file itself. Here it is with inline comments explaining each decision:
-
-```yaml
-name: Tests
-
-on:
-  push:
-    branches: [main]          # run on every push to main
-  pull_request:
-    branches: [main]          # run on PRs targeting main
-  workflow_dispatch:          # allow manual trigger from Actions tab
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    container: ghcr.io/lana-20/vibium-ci:latest   # pre-baked Chrome
-
-    steps:
-      - uses: actions/checkout@v4                  # get the code
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'                             # cache node_modules for speed
-
-      - name: Install dependencies
-        run: npm ci                                # clean install from lockfile
-
-      - name: Start Vibium daemon
-        run: vibium daemon start
-        env:
-          HOME: /root                             # find Chrome at /root/.cache/vibium
-
-      - name: Run tests
-        run: npm run test:ci                       # vitest run --reporter=verbose
-        env:
-          CI: true                                # triggers headless mode in test code
-          HOME: /root
-          AUT_BASE_URL: ${{ vars.AUT_BASE_URL }}  # optional: override base URL
-
-      - name: Stop Vibium daemon
-        if: always()                              # run even if tests failed
-        run: vibium daemon stop
-        env:
-          HOME: /root
-```
+Next: [Docker](11-ci-docker.md)

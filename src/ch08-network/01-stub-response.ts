@@ -1,46 +1,27 @@
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
+import { AUT, serveCatalog } from './catalog'
 
-const AUT = 'https://automation-exercise.daisyladybug.com'
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
 
-async function testStubProductList() {
-  const browser = await vibium.start({ headless: false })
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  try {
-    await page.route('**/api/products*', async (route: any) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([
-          { id: 'prod_001', name: 'Wireless Headphones', price: 79.99, category: 'Electronics', rating: 4.5, inStock: true, stockCount: 15 },
-          { id: 'prod_007', name: 'Coffee Maker', price: 49.99, category: 'Home', rating: 4.2, inStock: true, stockCount: 8 },
-        ]),
-      })
-    })
+  await serveCatalog(page)
+  await page.route('**/api/products', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify([{ name: 'Wireless Headphones' }, { name: 'Coffee Maker' }]),
+  }))
 
-    await page.go(`${AUT}/products`)
+  await page.go(`${AUT}/catalog`)
+  await page.find({ text: 'Ready' })
 
-    const count = await page.count('a[href*="/products/prod_"]')
-    assert.equal(count, 2, 'stubbed response shows exactly 2 products')
+  const items = await page.findAll({ css: 'li' })
+  assert.equal(items.length, 2)
+  assert.equal(await items[0].text(), 'Wireless Headphones')
 
-    assert.ok(
-      await (await page.find({ text: 'Wireless Headphones' })).isVisible(),
-      'first stubbed product visible'
-    )
-    assert.ok(
-      await (await page.find({ text: 'Coffee Maker' })).isVisible(),
-      'second stubbed product visible'
-    )
-
-    console.log('Stub response assertions passed.')
-  } finally {
-    await browser.close()
-  }
+  console.log('The page shows our two products.')
+} finally {
+  await browser.stop()
 }
-
-testStubProductList().catch(err => {
-  console.error('Test failed:', err.message)
-  process.exit(1)
-})

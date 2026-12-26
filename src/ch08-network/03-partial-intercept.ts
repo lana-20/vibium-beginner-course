@@ -1,42 +1,31 @@
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
+import { AUT, serveCatalog } from './catalog'
 
-const AUT = 'https://automation-exercise.daisyladybug.com'
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
 
-async function testPartialIntercept() {
-  const browser = await vibium.start({ headless: false })
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  try {
-    await page.route('**/*', async (route: any) => {
-      if (route.request().url().includes('/api/products')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([]),
-        })
-      } else {
-        await route.continue()
-      }
-    })
+  await serveCatalog(page)
 
-    await page.go(`${AUT}/products`)
+  const seen: string[] = []
+  await page.route('**/api/**', async route => {
+    const url = new URL(route.request.url())
+    seen.push(url.pathname)
+    if (url.pathname === '/api/products') {
+      await route.fulfill({ contentType: 'application/json', body: '[]' })
+    } else {
+      await route.continue()
+    }
+  })
 
-    const count = await page.count('a[href*="/products/prod_"]')
-    assert.equal(count, 0, 'empty product list from stub')
+  await page.go(`${AUT}/catalog`)
+  await page.find({ text: 'No products found' })
+  assert.deepEqual(seen, ['/api/products'])
 
-    // page itself still loaded (scripts/styles passed through)
-    const nav = await page.find({ role: 'navigation' })
-    assert.ok(await nav.isVisible(), 'nav still rendered')
-
-    console.log('Partial intercept assertions passed.')
-  } finally {
-    await browser.close()
-  }
+  console.log('Empty list handled.')
+} finally {
+  await browser.stop()
 }
-
-testPartialIntercept().catch(err => {
-  console.error('Test failed:', err.message)
-  process.exit(1)
-})

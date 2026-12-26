@@ -1,92 +1,64 @@
-# Course Introduction: Vibium Beginner
+# Vibium for beginners
 
-Welcome to the course. Before we start writing tests, I want to take a few minutes to orient you — what you're getting into, what you'll build, and how to use these materials.
+Learn to test a website with code. You'll write small programs that open a browser, click, type and check the result. By the end, your tests will run on their own every time you push to GitHub.
 
----
+## Is this for you?
 
-## Who this course is for
+Yes, if you can read basic JavaScript or TypeScript: variables, functions, `async` and `await`. You don't need any testing experience.
 
-This course is for developers and QA engineers who want to write reliable browser automation tests in TypeScript. You don't need any prior test automation experience. You do need to be comfortable with JavaScript/TypeScript basics — variables, functions, async/await, modules.
+If you already test with Playwright, Selenium or Cypress, read chapter 2, then pick what you need from chapters 5, 7 and 8.
 
-If you've struggled with flaky Selenium tests, been intimidated by Playwright's surface area, or never written any browser automation at all, this is a good place to start. Vibium's API is concise and the learning curve is shallow.
+## Try it now
 
-If you're an experienced tester who wants to understand Vibium specifically, you can skim the early chapters and focus on Chapters 7–11 where the more interesting patterns live.
+You need [Node.js](https://nodejs.org) 22.12 or later. Version 24 is a good choice. Then:
 
----
+```bash
+git clone https://github.com/lana-20/vibium-beginner-course
+cd vibium-beginner-course
+npm install
+npm run ch03:complete
+```
 
-## What you'll build
+`npm install` also downloads Chrome for Testing, about 220 MB, so give it a minute. The last command opens a browser, visits a practice shop, checks four things and closes. You should see:
 
-Over 12 chapters, you'll build a complete test suite for a real e-commerce application: **automation-exercise.daisyladybug.com**. By the end of the course you'll have:
+```
+All checks passed.
+```
 
-- A homepage and products-page smoke test
-- A checkout flow integration test covering 12 form fields and validation
-- A cart state test with dynamic assertion on DOM updates
-- A Vitest test suite with Page Objects, `beforeEach`/`afterEach` lifecycle, and proper isolation
-- Tests for browser dialog interception, console capture, and file downloads
-- Network interception tests that stub API responses for edge cases
-- A GitHub Actions workflow that runs the suite on every push, using a pre-baked Docker image
-- An understanding of how the Vibium MCP interface connects to AI agent workflows
+That's a real browser test. In chapter 3 you'll write it yourself.
 
-All of it runs against a real application. Real DOM, real navigation, real forms.
+## What you'll make
 
----
+Everything runs against one practice shop: [automation-exercise.daisyladybug.com](https://automation-exercise.daisyladybug.com). You can't break it, and no order is real.
 
-## Tools you'll need
+| Chapter | You'll be able to |
+|---|---|
+| [1. The landscape](01-landscape.md) | Say what the main testing tools do and how they differ |
+| [2. How Vibium works](02-architecture.md) | Find things on a page and explain browser, context, page and element |
+| [3. Your first test](03-first-test.md) | Write a test, break it, and read the failure |
+| [4. Forms](04-forms.md) | Search, use menus and complete a checkout |
+| [5. Checking and waiting](05-assertions-waiting.md) | Write tests that don't fail at random |
+| [6. Organizing tests](06-organizing-tests.md) | Turn scripts into a tidy test suite |
+| [7. Events](07-captures.md) | Handle dialogs, console messages and downloads |
+| [8. The network](08-network.md) | Test what happens when a server fails |
+| [9. Getting ready for CI](09-ci-local.md) | Run without a visible window and keep a recording of each failure |
+| [10. GitHub Actions](10-ci-actions.md) (bonus) | Run the suite on every push |
+| [11. Docker](11-ci-docker.md) (bonus) | Decide whether you need your own image, and build one |
+| [12. AI agents](12-mcp.md) (bonus) | Let an agent explore, then keep the test |
 
-Before you start Chapter 3, make sure you have:
+## How to use it
 
-- **Node.js 18 or later** — run `node --version` to check. Download from nodejs.org if needed.
-- **npm** — ships with Node.js.
-- **A code editor** — VS Code is recommended for TypeScript autocomplete.
-- **A terminal** — any will do.
-- **A GitHub account** — needed for Chapter 9 (CI) onward.
+- **Type the code.** Copying teaches much less.
+- **Do the exercise before you open the solution.** Every solution is a real file you can run.
+- **Break things on purpose.** Reading failures is half the job.
+- **Keep the [cheat sheet](../reference/cheat-sheet.md) open.**
 
-You do not need to install Chrome or configure any WebDriver paths. Vibium manages its own browser binaries.
+The code uses Vibium 26.11.16. Every script and solution was run against the live shop with that version.
 
----
+## Who wrote this
 
-## How the course is structured
-
-Each chapter covers a distinct concept and builds on the previous ones. Within each chapter you'll find:
-
-- **Lecture content** — the concept explained with examples
-- **Code snippets** — TypeScript you can run immediately
-- **An exercise** — a specific coding task to apply what you just read
-- **A solution** — a reference implementation to compare against
-- **A quiz** — 5 questions to check your understanding
-
-The chapters roughly divide into three arcs:
-
-**Foundation (Chapters 1–3):** The landscape of browser testing, how Vibium is architected, and your first complete test with assertions and error handling.
-
-**Core patterns (Chapters 4–8):** Forms, assertions, dynamic waiting, Page Objects, captures, and network interception — the techniques that make up 90% of real-world test code.
-
-**Infrastructure (Chapters 9–11):** Taking the test suite to CI with GitHub Actions and a Docker image. How the daemon lifecycle works in a container. How to debug CI-only failures.
-
-**Beyond (Chapter 12):** The MCP interface — where AI agents drive the same browser engine your tests use.
+Lana Begunova has worked in test automation for seven years, on the web and on mobile. Lana contributes to Vibium and is thanked in its [v26.5.31 release notes](https://github.com/VibiumDev/vibium/releases/tag/v26.5.31). More at [daisyladybug.com](https://www.daisyladybug.com).
 
 ---
 
-## How to use the course materials
-
-Each chapter has both a lecture-notes HTML file (what you're reading) and a corresponding TypeScript source directory in the `src/` folder of the course repository.
-
-**Clone the repository** at [github.com/lana-20/vibium-beginner-course](https://github.com/lana-20/vibium-beginner-course) to get all the example code.
-
-**Run examples locally** using `npx tsx path/to/file.ts`. The `package.json` has npm scripts for each chapter — `npm run ch03:complete`, `npm run ch06:suite`, etc.
-
-**Do the exercises.** The lecture content alone won't make the patterns stick. The exercises are short, targeted, and runnable. Do them before looking at the solution.
-
-**Use the cheat sheet.** The Vibium API reference card in the `reference/` folder consolidates every pattern from the course on one page. Print it or keep it open in a tab.
-
----
-
-## One thing before we start
-
-The application you're testing throughout this course — automation-exercise.daisyladybug.com — is a purpose-built sandbox. It behaves predictably. Real-world applications don't always cooperate this nicely.
-
-The patterns you'll learn here are designed to be robust: explicit waits instead of sleeps, semantic locators instead of fragile CSS paths, Page Objects that isolate selectors from test logic. They hold up in production applications because they're based on observable DOM state rather than timing assumptions.
-
-When you apply these patterns to a real codebase and something doesn't work as expected, that's normal. The debugging tools — recordings, verbose logging, the CLI — are part of the course for exactly that reason.
-
-Let's get started.
+Next: [The landscape](01-landscape.md)

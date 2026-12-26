@@ -1,18 +1,17 @@
 import { browser as vibium } from 'vibium'
 
-const AUT = 'https://automation-exercise.daisyladybug.com/'
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
-async function main() {
-  const browser = await vibium.start({ headless: false })
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
+
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
   await page.go(AUT)
 
-  const heading = await page.find({ text: 'Featured Products' })
-  console.log('heading text:', await heading.text())
-
-  await browser.close()
+  const heading = await page.find({ role: 'heading', text: 'Featured Products' })
+  console.log('Found:', await heading.text())
+} finally {
+  await browser.stop()
 }
-
-main()

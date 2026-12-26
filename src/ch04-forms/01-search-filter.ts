@@ -1,44 +1,32 @@
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
 
-const AUT = 'https://automation-exercise.daisyladybug.com'
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
-async function main() {
-  const browser = await vibium.start({ headless: false })
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
+
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  try {
-    await page.go(`${AUT}/products`)
+  await page.go(`${AUT}/products`)
 
-    // fill text search
-    const search = await page.find({ css: "input[placeholder='Search products...']" })
-    await search.fill('headphones')
+  const search = await page.find({ placeholder: 'Search products...' })
+  await search.fill('headphones')
+  await page.find({ text: 'Showing 1 of 12 products' })
+  console.log('Search works.')
 
-    const result = await page.find({ text: 'Wireless Headphones' })
-    assert.ok(await result.isVisible(), 'search result visible')
-    console.log('✓ search filter works')
+  await search.fill('')
+  const category = await page.find({ css: 'select:has(option[value="Electronics"])' })
+  await category.selectOption('Electronics')
+  await page.find({ text: 'Showing 3 of 12 products' })
+  console.log('Category menu works.')
 
-    // select category dropdown
-    const category = await page.find({ css: 'select:first-of-type' })
-    await category.select('Electronics')
-
-    const label = await page.find({ text: 'Electronics' })
-    assert.ok(await label.isVisible(), 'Electronics filter active')
-    console.log('✓ category filter works')
-
-    // select sort dropdown
-    const sort = await page.find({ css: 'select:last-of-type' })
-    await sort.select('Price: Low to High')
-    console.log('✓ sort applied')
-
-    console.log('All assertions passed.')
-  } finally {
-    await browser.close()
-  }
+  const sort = await page.find({ css: 'select:has(option[value="price-low"])' })
+  await sort.selectOption('Price: Low to High')
+  const cheapest = await page.find({ css: 'a[href*="/products/prod_"] h3' })
+  assert.equal(await cheapest.text(), 'USB-C Cable 6ft')
+  console.log('Sort menu works.')
+} finally {
+  await browser.stop()
 }
-
-main().catch(err => {
-  console.error('Test failed:', err.message)
-  process.exit(1)
-})

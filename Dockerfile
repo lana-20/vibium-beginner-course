@@ -1,6 +1,4 @@
-FROM node:20-slim
-
-RUN npm install -g vibium
+FROM ghcr.io/lana-20/vibium-ci:26.11.16
 
 WORKDIR /app
 COPY package*.json ./

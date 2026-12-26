@@ -1,49 +1,40 @@
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
 
-const AUT = 'https://automation-exercise.daisyladybug.com'
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
-async function main() {
-  const browser = await vibium.start({ headless: false })
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
+
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  try {
-    // Add an item to cart so the checkout form renders
-    await page.go(`${AUT}/products/prod_001`)
-    const addToCart = await page.find({ role: 'button', text: 'Add to Cart' })
-    await addToCart.click()
+  await page.go(`${AUT}/products/prod_001`)
+  await page.find({ role: 'button', text: 'Add to Cart' }).click()
+  await page.go(`${AUT}/checkout`)
 
-    await page.go(`${AUT}/checkout`)
+  await page.find({ role: 'button', text: 'Place Order' }).click()
 
-    // Submit empty form — validation errors should appear
-    const submit = await page.find({ role: 'button', text: 'Place Order' })
-    await submit.click()
+  const messages = [
+    '✗ First name required',
+    '✗ Last name required',
+    '✗ Valid email required',
+    '✗ Valid phone required',
+    '✗ Address required',
+    '✗ City required',
+    '✗ State required',
+    '✗ Valid ZIP required',
+    '✗ Cardholder name required',
+    '✗ Valid card number required',
+    '✗ Format MM/YY',
+    '✗ Valid CVC required',
+  ]
 
-    const errors = [
-      '✗ First name required',
-      '✗ Last name required',
-      '✗ Valid email required',
-      '✗ Valid phone required',
-      '✗ Address required',
-      '✗ City required',
-      '✗ State required',
-      '✗ Valid ZIP required',
-    ]
-
-    for (const message of errors) {
-      const el = await page.find({ text: message })
-      assert.ok(await el.isVisible(), `error visible: ${message}`)
-    }
-
-    console.log(`✓ ${errors.length} validation errors shown on empty submit`)
-    console.log('All assertions passed.')
-  } finally {
-    await browser.close()
+  for (const message of messages) {
+    assert.ok(await page.find({ text: message }).isVisible(), message)
   }
-}
 
-main().catch(err => {
-  console.error('Test failed:', err.message)
-  process.exit(1)
-})
+  console.log(`All ${messages.length} error messages appear.`)
+} finally {
+  await browser.stop()
+}

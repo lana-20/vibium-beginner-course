@@ -1,45 +1,30 @@
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
-async function testDownloadCapture() {
-  const browser = await vibium.start({ headless: false })
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'downloads-'))
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
+
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  const downloadDir = '/tmp/vibium-downloads'
-  fs.mkdirSync(downloadDir, { recursive: true })
+  await page.setContent(`
+    <a href="data:text/csv,id%2Cname%0A1%2CWireless%20Headphones" download="products.csv">Download CSV</a>
+  `)
 
-  try {
-    await page.setContent(`
-      <a href="data:text/csv;charset=utf-8,id%2Cname%2Cprice%0A1%2CWireless%20Headphones%2C79.99"
-         download="products.csv">Download CSV</a>
-    `)
+  const download = await page.capture.download(async () => {
+    await page.find({ role: 'link', text: 'Download CSV' }).click()
+  })
+  assert.equal(download.suggestedFilename(), 'products.csv')
 
-    const [download] = await Promise.all([
-      page.capture.download(downloadDir),
-      (async () => {
-        const link = await page.find({ role: 'link', text: 'Download CSV' })
-        link.click()
-      })(),
-    ])
+  const file = path.join(folder, 'products.csv')
+  await download.saveAs(file) // waits until the download is complete
+  assert.match(fs.readFileSync(file, 'utf8'), /Wireless Headphones/)
 
-    assert.equal(download.suggestedFilename, 'products.csv', 'filename correct')
-    const savedPath = path.join(downloadDir, download.suggestedFilename)
-    assert.ok(fs.existsSync(savedPath), 'file saved to disk')
-
-    const content = fs.readFileSync(savedPath, 'utf8')
-    assert.ok(content.includes('Wireless Headphones'), 'CSV contains expected data')
-
-    console.log('Download capture assertions passed.')
-    console.log('Saved to:', savedPath)
-  } finally {
-    await browser.close()
-  }
+  console.log('Downloaded and checked.')
+} finally {
+  await browser.stop()
 }
-
-testDownloadCapture().catch(err => {
-  console.error('Test failed:', err.message)
-  process.exit(1)
-})

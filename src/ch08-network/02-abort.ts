@@ -1,31 +1,22 @@
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
+import { AUT, serveCatalog } from './catalog'
 
-const AUT = 'https://automation-exercise.daisyladybug.com'
+const browser = await vibium.start({ headless: process.env.CI === 'true' })
 
-async function testNetworkAbort() {
-  const browser = await vibium.start({ headless: false })
+try {
   const context = await browser.newContext()
   const page = await context.newPage()
 
-  try {
-    await page.route('**/api/products*', async (route: any) => {
-      await route.abort()
-    })
+  await serveCatalog(page)
+  await page.route('**/api/products', route => route.abort())
 
-    await page.go(`${AUT}/products`)
+  await page.go(`${AUT}/catalog`)
 
-    const body = await page.find({ css: 'body' })
-    const text = await body.text()
-    assert.ok(text.length > 0, 'page rendered despite API failure')
+  const message = await page.find({ text: 'Could not load products' })
+  assert.ok(await message.isVisible(), 'error message is visible')
 
-    console.log('Network abort test complete — app state:', text.slice(0, 100))
-  } finally {
-    await browser.close()
-  }
+  console.log('The page explains the problem.')
+} finally {
+  await browser.stop()
 }
-
-testNetworkAbort().catch(err => {
-  console.error('Test failed:', err.message)
-  process.exit(1)
-})

@@ -1,47 +1,45 @@
-const AUT = 'https://automation-exercise.daisyladybug.com'
+import type { Page } from 'vibium'
+
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
+const CARDS = { css: 'a[href*="/products/prod_"]' }
 
 export class ProductsPage {
-  constructor(private page: any) {}
+  constructor(private page: Page) {}
 
   async goto() {
     await this.page.go(`${AUT}/products`)
   }
 
   async search(query: string) {
-    const input = await this.page.find("input[placeholder='Search products...']")
+    const input = await this.page.find({ placeholder: 'Search products...' })
     await input.fill(query)
   }
 
   async filterByCategory(category: string) {
-    await this.page.evaluate(`
-      const sel = document.querySelector('select');
-      sel.value = '${category}';
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      sel.dispatchEvent(new Event('input', { bubbles: true }));
-    `)
+    const select = await this.page.find({ css: 'select:has(option[value="Electronics"])' })
+    await select.selectOption(category)
   }
 
   async sortBy(option: string) {
-    const select = await this.page.find('select:last-of-type')
+    const select = await this.page.find({ css: 'select:has(option[value="price-low"])' })
     await select.selectOption(option)
   }
 
+  async waitForCount(count: number) {
+    await this.page.find({ text: `Showing ${count} of 12 products` })
+  }
+
   async productCount() {
-    const items = await this.page.findAll('a[href*="/products/prod_"]')
-    return items.length
+    return (await this.page.findAll(CARDS)).length
   }
 
   async isProductVisible(name: string) {
-    try {
-      const el = await this.page.find({ text: name })
-      return el.isVisible()
-    } catch {
-      return false
-    }
+    const matches = await this.page.findAll({ text: name }, { timeout: 1000 })
+    return matches.length > 0 && matches[0].isVisible()
   }
 
   async clickProduct(name: string) {
-    const el = await this.page.find({ role: 'link', text: name })
-    await el.click()
+    const card = await this.page.find({ role: 'link', text: name })
+    await card.click()
   }
 }

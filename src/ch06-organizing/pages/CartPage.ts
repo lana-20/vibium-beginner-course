@@ -1,35 +1,36 @@
-const AUT = 'https://automation-exercise.daisyladybug.com'
+import type { Page } from 'vibium'
+
+const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
 
 export class CartPage {
-  constructor(private page: any) {}
+  constructor(private page: Page) {}
 
   async goto() {
     await this.page.go(`${AUT}/cart`)
   }
 
   async itemCount() {
-    const el = await this.page.find({ css: '.cart-summary, [class*="summary"]' })
-    return el.text()
+    const count = await this.page.find({ css: 'main h1 + p' })
+    return count.text()
   }
 
   async subtotal() {
-    const el = await this.page.find({ text: 'Subtotal' })
-    const row = await this.page.find({ css: '[data-testid="subtotal-value"]' })
-    return row.text()
+    const value = await this.page.find({ css: 'aside[aria-label="Order summary"] span + span' })
+    return value.text()
   }
 
   async increaseQuantity(productName: string) {
-    const btn = await this.page.find({ role: 'button', text: `Increase ${productName} quantity` })
+    const btn = await this.page.find({ role: 'button', name: `Increase ${productName} quantity` })
     await btn.click()
   }
 
   async decreaseQuantity(productName: string) {
-    const btn = await this.page.find({ role: 'button', text: `Decrease ${productName} quantity` })
+    const btn = await this.page.find({ role: 'button', name: `Decrease ${productName} quantity` })
     await btn.click()
   }
 
   async proceedToCheckout() {
-    const btn = await this.page.find({ role: 'link', text: 'Proceed to Checkout' })
-    await btn.click()
+    const link = await this.page.find({ role: 'link', text: 'Proceed to Checkout' })
+    await link.click()
   }
 }

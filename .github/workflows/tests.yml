@@ -4,39 +4,45 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    container: ghcr.io/lana-20/vibium-ci:latest
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: 24
+          cache: npm
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install packages and Chrome
+        run: |
+          npm ci
+          npx vibium install
 
-      - name: Start Vibium daemon
-        run: vibium daemon start
-        env:
-          HOME: /root
+      - name: Let Chrome use its sandbox
+        run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
-      - name: Run tests
+      - name: Check types and lessons
+        run: |
+          npm run typecheck
+          npm run lessons:check
+
+      - name: Run the tests
         run: npm run test:ci
         env:
-          CI: true
-          HOME: /root
           AUT_BASE_URL: ${{ vars.AUT_BASE_URL }}
 
-      - name: Stop Vibium daemon
-        if: always()
-        run: vibium daemon stop
-        env:
-          HOME: /root
+      - name: Save recordings of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recordings
+          path: recordings/
+          if-no-files-found: ignore

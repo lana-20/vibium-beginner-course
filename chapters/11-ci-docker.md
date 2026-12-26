@@ -1,23 +1,51 @@
-# Chapter 11: The Docker CI Image
+# 11. Docker
 
-The previous chapter used `ghcr.io/lana-20/vibium-ci:latest` as the container image in our workflow. This chapter explains what that image is, why it exists, and how to build and maintain your own.
+*Bonus chapter. Most small projects can skip it.*
 
----
+A Docker **image** is a computer in a box: an operating system, some tools and your settings, packed so they're the same everywhere. A **container** is that box, running.
 
-## Why a pre-baked image
+You could pack Chrome and Vibium into an image. Should you?
 
-The standard GitHub Actions approach downloads Chrome on every run — that's around 300 MB each time, costing 20–30 seconds per workflow run. Multiply that by dozens of runs per day across a team and it adds up.
+## "Isn't the browser already part of Vibium?"
 
-The better approach: build a Docker image with Chrome already inside it, push it to a registry, and point your workflow at that image. Chrome is always there, ready immediately. The download cost is paid once, at image build time, not on every test run.
+Almost. Vibium itself is a small program, about 17 MB, with no browser inside. It fetches one for you:
 
----
+| Browser | When it's downloaded |
+|---|---|
+| Chrome | When you run `npm install vibium` |
+| Firefox | When you run `vibium install --engine firefox`, or the first time your code starts Firefox. On Windows, you install Firefox yourself |
 
-## The Dockerfile
+On your computer, that happens once. A CI runner starts empty, so it happens on every run. That's the download people hope to avoid with Docker.
 
-This is `Dockerfile.ci` at the root of the course repository:
+## Does Docker make it faster?
 
+We measured it with this course's own tests, in June 2026:
+
+| | Time for the whole job |
+|---|---|
+| Without Docker (2 runs) | 96 and 107 seconds |
+| With Docker (17 runs) | 98 to 114 seconds |
+
+**It made no real difference.** The image has to be downloaded too, and it's bigger: 399 MB, compared with about 224 MB for Chrome and its driver.
+
+There was a second problem. GitHub changes the home folder inside a container. Vibium looks for Chrome in the home folder, so `npm ci` didn't see the copy in the image and downloaded another one. We paid for Chrome twice.
+
+Two lessons: **measure before you optimize**, and check that your shortcut is actually being used.
+
+## Good reasons to use it
+
+- **Everyone gets the same machine.** "It works on mine" goes away, because there's only one machine.
+- **You control when it changes.** GitHub updates its runners on its own schedule.
+- **Your CI isn't GitHub.** Some services only run containers, and theirs may not have the system files Chrome needs.
+- **Your runners keep images.** If your company runs its own machines, the image is downloaded once and reused. Then Docker really can be faster.
+
+If none of these sounds like you, stay with chapter 10.
+
+## The image
+
+<!-- code: Dockerfile.ci -->
 ```dockerfile
-FROM node:20-slim
+FROM node:24-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
@@ -29,172 +57,117 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g vibium && vibium install
+ENV XDG_CACHE_HOME=/opt/cache
+ENV VIBIUM_CHROME_ARGS=--no-sandbox
 
-RUN CHROME=$(find /root/.cache/vibium -name "chrome" -not -name "chromedriver" | head -1) \
-    && mv "$CHROME" "${CHROME}.real" \
-    && printf '#!/bin/sh\nexec "%s.real" --no-sandbox --disable-dev-shm-usage "$@"\n' "$CHROME" > "$CHROME" \
-    && chmod +x "$CHROME"
-
-ENV HOME=/root
+RUN npm install -g vibium@26.11.16 && vibium install
 ```
 
-Each layer serves a specific purpose.
+- **`apt-get install`** adds system files that Chrome needs. `node:24-slim` leaves them out to stay small.
+- **`XDG_CACHE_HOME`** tells Vibium where to keep browsers. It doesn't depend on the home folder, so it fixes the double download.
+- **`--no-sandbox`** turns off Chrome's sandbox. Chrome refuses to start as `root` with it on, and containers usually run as `root`. That's a real loss of protection, so use this image for sites you trust, like your own.
+- **The Vibium version** matches `package.json`. If they differ, `npm ci` may download a different Chrome.
 
-**The `apt-get install` block** installs the system libraries Chrome needs on Debian Bookworm. Many are predictable — `libnspr4`/`libnss3` for networking, `libgbm1` for GPU buffer management. The non-obvious one is `libcairo2`. Chrome uses Cairo for 2D rendering even in headless mode. If it's missing, Chrome exits immediately with exit code 1 and no output — a silent failure that's hard to diagnose without running Chrome directly.
+## Build it, test it, then publish it
 
-**`npm install -g vibium && vibium install`** installs the Vibium CLI globally and downloads Chrome for Testing. The binary lands at `/root/.cache/vibium/chrome-for-testing/...`.
-
-**The three-line RUN block** creates a wrapper script around the real Chrome binary. Two flags are required for Linux CI containers:
-
-- `--no-sandbox` — AppArmor on Ubuntu CI runners blocks Chrome's process sandbox. This bypasses it.
-- `--disable-dev-shm-usage` — Docker containers limit `/dev/shm` to 64 MB. Chrome exhausts this immediately when rendering pages. This flag tells Chrome to use `/tmp` instead.
-
-The wrapper renames the real Chrome binary to `chrome.real`, then creates a shell script at the original path that prepends both flags before passing all arguments through. Vibium launches Chrome by path — it finds the wrapper, the wrapper finds the real binary, both flags are always present.
-
-**`ENV HOME=/root`** bakes the environment variable into the image. When Node.js calls `os.homedir()` inside the container, it returns `/root` — where Chrome was downloaded. Without this, Vibium can't find its Chrome binary.
-
----
-
-## Publishing the image
-
-To publish the image to the GitHub Container Registry:
-
-```bash
-# Authenticate
-echo $GITHUB_TOKEN | docker login ghcr.io -u YOUR_USERNAME --password-stdin
-
-# Build and push
-docker build -f Dockerfile.ci -t ghcr.io/YOUR_USERNAME/vibium-ci:latest .
-docker push ghcr.io/YOUR_USERNAME/vibium-ci:latest
-```
-
-Update your workflow's `container:` key to reference your image:
-
-```yaml
-container: ghcr.io/YOUR_USERNAME/vibium-ci:latest
-```
-
----
-
-## Auto-rebuilding the image
-
-A second workflow, `.github/workflows/build-ci-image.yml`, rebuilds and republishes the image whenever `Dockerfile.ci` changes:
-
+<!-- code: .github/workflows/build-ci-image.yml -->
 ```yaml
 name: Build CI image
 
 on:
   push:
     branches: [main]
-    paths:
-      - Dockerfile.ci
+    paths: [Dockerfile.ci]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/vibium-ci
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: docker build -f Dockerfile.ci -t "$IMAGE:26.11.16" -t "$IMAGE:latest" .
+
+      - name: Run the tests inside the new image
+        run: docker run --rm -e CI=true -v "$PWD:/work" -w /work "$IMAGE:26.11.16" sh -c "npm ci && npm test"
+
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: Dockerfile.ci
-          push: true
-          tags: ghcr.io/${{ github.repository_owner }}/vibium-ci:latest
+
+      - name: Publish
+        run: docker push --all-tags "$IMAGE"
 ```
 
-The `paths:` filter means this workflow only runs when `Dockerfile.ci` actually changes — not on every push. Update the Dockerfile, push, and the next test workflow run automatically picks up the new image.
+The middle step runs the course's tests inside the new image. If they fail, nothing is published. The image gets a version number as well as `latest`, so you can go back to an old one.
 
----
+To use it, add one line to the job in `tests.yml` and remove the sandbox step:
 
-## The full CI loop in practice
-
-At this point your CI setup has three moving parts that stay synchronized:
-
-1. **`Dockerfile.ci`** defines the environment
-2. **`build-ci-image.yml`** rebuilds the image when the Dockerfile changes
-3. **`tests.yml`** runs your tests on every push, using the pre-built image
-
-When you need a new system dependency, add it to `Dockerfile.ci` and push — the image rebuilds automatically and the next test run uses it. When your tests need a new Node.js version, update `node-version:` in the test workflow. The image and the workflow are independent concerns.
-
----
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: ghcr.io/YOUR-NAME/vibium-ci:26.11.16
+```
 
 ## Exercise
 
-Build and publish your own CI image:
+1. Look at three of your runs from chapter 10. How long does "Install packages and Chrome" take, compared with the tests?
+2. Decide whether an image is worth it for your project. Write down your reason in one sentence.
+3. If you have Docker, build the image and run the tests in it:
 
-1. Copy `Dockerfile.ci` from the course repository into your project root
-2. Build the image locally: `docker build -f Dockerfile.ci -t ghcr.io/YOUR_USERNAME/vibium-ci:latest .`
-3. Authenticate with GHCR and push: `docker push ghcr.io/YOUR_USERNAME/vibium-ci:latest`
-4. Update your `tests.yml` to reference your image instead of `ghcr.io/lana-20/vibium-ci:latest`
-5. Push and confirm the workflow runs using your image (check the "Set up job" step in the Actions log for the image pull)
-6. Create `.github/workflows/build-ci-image.yml` so future Dockerfile changes trigger an automatic rebuild
+```bash
+docker build -f Dockerfile.ci -t vibium-ci .
+docker run --rm -v "$PWD:/work" -w /work vibium-ci sh -c "npm ci && CI=true npm test"
+```
 
----
+On a Mac or Windows computer, copy the project to a separate folder first. Running `npm ci` in the container replaces `node_modules` with the Linux version.
+
+On a computer with an ARM chip, such as an Apple silicon Mac, add `--platform linux/amd64` to both commands.
 
 ## Quiz
 
-**1.** The primary reason for using a pre-baked Docker image is:
+**1.** What’s inside the Vibium package itself?
 
-- A. Docker images are faster than bare runners
-- B. Chrome is already inside the image, eliminating the ~300 MB download and 20–30 second setup cost on every run
-- C. Docker containers provide better test isolation than bare runners
-- D. The GitHub Container Registry is faster than other registries
+- A. Chrome and Firefox
+- B. Chrome only
+- C. A small program that downloads browsers
+- D. A Docker image
 
-**2.** `--no-sandbox` is required in the Docker CI image because:
+**2.** Why wasn’t the course faster with Docker?
 
-- A. Chrome always requires `--no-sandbox` on Linux
-- B. AppArmor on Ubuntu CI runners blocks Chrome's process sandbox
-- C. Docker containers don't support sandboxed processes
-- D. The Vibium CLI requires it
+- A. Docker can’t run Chrome
+- B. The image is a big download too, and Chrome was downloaded again anyway
+- C. The tests were too short
+- D. GitHub slows containers down
 
-**3.** The Chrome wrapper script approach (rename to `.real`, replace with shell script) is used because:
+**3.** What’s the best reason to use your own image?
 
-- A. It is the only way to set environment variables for Chrome
-- B. Vibium launches Chrome by binary path; the wrapper intercepts that path and injects required flags before passing arguments through
-- C. Docker requires wrapper scripts for any binary that opens network connections
-- D. It prevents Chrome from writing to `/dev/shm`
+- A. You need the exact same machine everywhere
+- B. It looks professional
+- C. It’s required by GitHub
+- D. Your tests are flaky
 
-**4.** `ENV HOME=/root` in the Dockerfile is needed because:
+<details>
+<summary>Show the answers</summary>
 
-- A. Root is the only user permitted to run Chrome
-- B. Node.js uses `os.homedir()` to locate the Vibium Chrome cache; the variable must point to `/root` where `vibium install` placed it
-- C. The daemon writes PID files to `$HOME`
-- D. GitHub Actions containers reset `HOME` to an empty value
+1. **C.** `npm install` then downloads Chrome straight away.
+2. **B.** Measure before you optimize.
+3. **A.** Docker won’t fix a missing wait.
 
-**5.** The `paths: [Dockerfile.ci]` filter on the image rebuild workflow means:
+</details>
 
-- A. The workflow only runs on changes to files inside the Docker build context
-- B. The workflow runs only when `Dockerfile.ci` itself changes, not on every push
-- C. The workflow ignores changes to all other files in the repo
-- D. Docker builds only include files matching the path filter
+---
 
-**Answers:** 1-B, 2-B, 3-B, 4-B, 5-B
-
-## Solution
-
-The solution for this chapter is operational rather than code-based. The expected output after completing the exercise is:
-
-1. A `Dockerfile.ci` at your project root matching the one in this chapter
-2. A published image at `ghcr.io/YOUR_USERNAME/vibium-ci:latest` visible under your GitHub profile → Packages
-3. `tests.yml` referencing your image
-4. A green Actions run that shows "Pulling from ghcr.io/YOUR_USERNAME/vibium-ci" in the "Set up job" step
-5. A `build-ci-image.yml` that triggers when `Dockerfile.ci` changes
-
-To verify the image is correct, you can run it locally and test Chrome:
-
-```bash
-docker run --rm ghcr.io/YOUR_USERNAME/vibium-ci:latest \
-  /bin/sh -c 'vibium --version && echo "Chrome OK"'
-```
-
-If Chrome is found and the version prints, the image is working.
+Next: [AI agents](12-mcp.md)

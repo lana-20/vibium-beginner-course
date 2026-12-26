@@ -5,6 +5,6 @@ export default defineConfig({
     globals: false,
     testTimeout: Number(process.env.TEST_TIMEOUT ?? 60_000),
     hookTimeout: 30_000,
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'exercises/**/*.test.ts'],
   }
 })

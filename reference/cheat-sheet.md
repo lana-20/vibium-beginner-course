@@ -1,339 +1,141 @@
-# Vibium API Cheat Sheet
+# Cheat sheet
 
-Quick reference for every pattern used in the Vibium Beginner Course.
+For Vibium 26.11.16 and TypeScript. Every command here is used or explained in [the course](../chapters/00-intro.md).
 
----
+## A complete script
 
-## Setup
-
+<!-- code: src/ch03-first-test/02-first-assertion.ts -->
 ```typescript
 import { browser as vibium } from 'vibium'
 import assert from 'node:assert/strict'
 
 const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
-```
 
----
-
-## Browser lifecycle
-
-```typescript
-// Start (visible browser, local dev)
-const browser = await vibium.start({ headless: false })
-
-// Start (headless, CI-aware)
 const browser = await vibium.start({ headless: process.env.CI === 'true' })
 
-// Record (captures replay URL)
-const { browser, stop } = await vibium.record({ headless: true })
-const url = await stop()   // call AFTER browser.stop()
-console.log('Recording:', url)
-
-// Always stop in finally
 try {
-  // test logic
+  const context = await browser.newContext()
+  const page = await context.newPage()
+
+  await page.go(AUT)
+
+  assert.equal(await page.title(), 'automation-exercise | E-commerce Testing Sandbox')
+  console.log('The title is right.')
 } finally {
   await browser.stop()
 }
 ```
 
----
-
-## Context and page
-
-```typescript
-const context = await browser.newContext()
-const page = await context.newPage()
-
-// Two isolated sessions
-const [ctx1, ctx2] = await Promise.all([browser.newContext(), browser.newContext()])
-const [page1, page2] = await Promise.all([ctx1.newPage(), ctx2.newPage()])
+```bash
+npx tsx first.ts            # watch it
+CI=true npx tsx first.ts    # no window
 ```
 
----
-
-## Navigation
+## Find
 
 ```typescript
-await page.go(`${AUT}/products`)
-await page.go(`${AUT}/products/prod_001`)
-await page._waitForURL('**/confirmation')   // wait for URL pattern
+await page.find({ role: 'button', text: 'Add to Cart' })
+await page.find({ role: 'button', name: 'Remove Yoga Mat from cart' })  // the name screen readers use
+await page.find({ placeholder: 'Search products...' })
+await page.find({ label: 'Email' })
+await page.find({ text: 'Showing 3 of 12 products' })
+await page.find({ css: 'input[name=email]' })
 
-const url = await page.url()
-const title = await page.title()
+const cards = await page.findAll({ css: 'article' })    // a list
+const none = await page.findAll({ text: 'Sold out' }, { timeout: 500 })
 ```
 
----
+`find` waits up to 30 seconds. Capital letters count.
 
-## Finding elements
-
-```typescript
-// Role + text — preferred for interactive elements
-const btn = await page.find({ role: 'button', text: 'Add to Cart' })
-const link = await page.find({ role: 'link', text: 'Products' })
-const heading = await page.find({ role: 'heading', text: 'Products' })
-
-// CSS selector — for inputs and structural targeting
-const search = await page.find("input[placeholder='Search products...']")
-const category = await page.find('select:first-of-type')
-const field = await page.find('input[name=email]')
-
-// Text only — returns outermost matching element; use role for interactive elements
-const label = await page.find({ text: '1 item · 1 product' })
-
-// All matching elements
-const cards = await page.findAll('a[href*="/products/prod_"]')
-const count = cards.length
-```
-
----
-
-## State methods
+## Do
 
 ```typescript
-await element.isVisible()    // true if rendered and on screen
-await element.isEnabled()    // true if not disabled
-await element.isChecked()    // true if checkbox/radio is checked
-
-await element.text()         // visible text content
-await element.value()        // current value of an input field
-await element.attr('href')   // attribute value
-```
-
----
-
-## Actions
-
-```typescript
+await page.go('https://example.com')
+await page.reload()
 await element.click()
-await element.fill('text')          // clears field, then types
-await element.type('text')          // appends without clearing
-await element.selectOption('Label') // for <select> dropdowns
+await element.fill('new text')        // replaces
+await element.type(' and more')       // adds
+await element.selectOption('Electronics')
+await checkbox.set()                  // or unset()
 ```
 
----
-
-## Assertions
+## Wait
 
 ```typescript
-assert.equal(actual, expected, 'label')
-assert.ok(truthy, 'label')
-assert.ok(await element.isVisible(), 'element visible')
-assert.equal(await page.title(), 'expected title', 'title')
-assert.ok((await page.url()).includes('/confirmation'), 'on confirmation page')
+await page.find({ text: 'Saved' })
+await page.waitForURL('**/confirmation')
+await spinner.waitUntil('hidden')
 ```
 
----
-
-## Waiting patterns
+## Read and check
 
 ```typescript
-// Wait for text to appear (find() polls until element exists)
-await page.find({ text: '2 items · 1 product' })
+await page.title()
+await page.url()
+await element.text()
+await element.value()                 // what's typed in a box
+await element.attr('href')
+await element.isVisible()
+await element.isEnabled()
+await checkbox.isSet()
 
-// Wait for URL
-await page._waitForURL('**/confirmation')
-
-// Pattern: action → wait → assert
-await button.click()
-await page.find({ text: 'Success' })          // ← wait for observable outcome
-assert.ok(await banner.isVisible(), 'banner') // ← now assert
+assert.equal(actual, expected)
+assert.ok(value, 'what should be true')
+assert.match(text, /pattern/)
 ```
 
----
-
-## Captures (Promise.all + fire-and-forget)
+## Events
 
 ```typescript
-// Dialog
-const [result] = await Promise.all([
-  page.capture.dialog('accept'),   // or 'dismiss'
-  (async () => { trigger.click() })(),
-])
-// result.type  ('alert' | 'confirm' | 'prompt')
-// result.message
+// Dialog: don't await the click until you've answered
+let click = Promise.resolve()
+const dialog = await page.capture.dialog(async () => { click = button.click() })
+await dialog.accept()                 // or dismiss()
+await click
 
-// Console
-const [messages] = await Promise.all([
-  page.capture.console(),
-  (async () => { trigger.click() })(),
-])
-// messages[].type  ('log' | 'warn' | 'error' | 'info')
-// messages[].text
+page.onDialog(d => d.accept())        // the same answer every time
 
-// Download
-const [download] = await Promise.all([
-  page.capture.download('/tmp/downloads'),
-  (async () => { trigger.click() })(),
-])
-// download.suggestedFilename
-// download.path
+page.onConsole('collect')
+const messages = page.consoleMessages()   // type: log, info, warn or error
+
+const download = await page.capture.download(async () => { await link.click() })
+await download.saveAs('products.csv')
 ```
 
----
-
-## Network interception
+## Network
 
 ```typescript
-// Stub response
-await page.route('**/api/products*', async route => {
-  await route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify([{ id: 'prod_stub', name: 'Test Product' }]),
-  })
-})
-
-// Simulate error
-await page.route('**/api/products*', async route => {
-  await route.fulfill({ status: 500, body: JSON.stringify({ error: 'Server Error' }) })
-})
-
-// Connection failure
-await page.route('**/api/products*', async route => {
-  await route.abort()
-})
-
-// Partial intercept — stub one, pass everything else through
-await page.route('**/*', async route => {
-  if (route.request().url().includes('/api/products')) {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
-  } else {
-    await route.continue()
-  }
-})
+await page.route('**/api/products', route => route.fulfill({
+  contentType: 'application/json',
+  body: JSON.stringify([]),
+}))
+await page.route('**/api/products', route => route.fulfill({ status: 500, body: 'Server error' }))
+await page.route('**/api/products', route => route.abort())
+await page.route('**/api/products', route => route.continue())
 ```
 
----
+Set routes up before `page.go()`.
 
-## Vitest suite structure
+## Record
 
 ```typescript
-import { browser as vibium } from 'vibium'
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import type { Browser, Page } from 'vibium'
-
-let browser: Browser
-let page: Page
-
-beforeEach(async () => {
-  browser = await vibium.start({ headless: process.env.CI === 'true' })
-  const context = await browser.newContext()
-  page = await context.newPage()
-})
-
-afterEach(async () => {
-  await browser.stop()
-})
-
-describe('Products', () => {
-  it('shows search input', async () => {
-    await page.go(`${AUT}/products`)
-    const input = await page.find("input[placeholder='Search products...']")
-    expect(await input.isVisible()).toBe(true)
-  })
-})
+await context.recording.start({ path: 'recordings/run.zip' })
+// ...
+await context.recording.stop()
 ```
 
----
+Open the zip at [player.vibium.dev](https://player.vibium.dev).
 
-## vibium.record() in Vitest
+## If you learned an older version
 
-```typescript
-let stopRecording: (() => Promise<string>) | null = null
-
-beforeEach(async () => {
-  const recording = await vibium.record({ headless: process.env.CI === 'true' })
-  browser = recording.browser
-  stopRecording = recording.stop
-  const context = await browser.newContext()
-  page = await context.newPage()
-})
-
-afterEach(async () => {
-  await browser.stop()        // close browser first
-  if (stopRecording) {
-    const url = await stopRecording()
-    console.log('Recording:', url)
-    stopRecording = null
-  }
-})
-```
-
----
-
-## Page Object pattern
-
-```typescript
-class ProductsPage {
-  constructor(private page: Page) {}
-
-  async goto() {
-    await this.page.go(`${AUT}/products`)
-  }
-
-  async search(query: string) {
-    const input = await this.page.find("input[placeholder='Search products...']")
-    await input.fill(query)
-  }
-
-  async filterByCategory(category: string) {
-    const select = await this.page.find('select:first-of-type')
-    await select.selectOption(category)
-  }
-
-  async getProductCount() {
-    return (await this.page.findAll('a[href*="/products/prod_"]')).length
-  }
-}
-```
-
----
-
-## CI daemon lifecycle (GitHub Actions)
-
-```yaml
-- name: Start Vibium daemon
-  run: vibium daemon start
-  env:
-    HOME: /root
-
-- name: Run tests
-  run: npm run test:ci
-  env:
-    CI: true
-    HOME: /root
-
-- name: Stop Vibium daemon
-  if: always()              # runs even if tests failed
-  run: vibium daemon stop
-  env:
-    HOME: /root
-```
-
----
-
-## Common mistakes
-
-| Wrong | Right |
-|-------|-------|
-| `import vibium from 'vibium'` | `import { browser as vibium } from 'vibium'` |
+| Old | Now |
+|---|---|
+| `page.find('.price')` | `page.find({ css: '.price' })` |
 | `browser.close()` | `browser.stop()` |
-| `page.find({ css: '.selector' })` | `page.find('.selector')` |
-| `element.select('option')` | `element.selectOption('option')` |
-| `page.waitForText(...)` | `page.find({ text: ... })` |
-| `page.count(selector)` | `(await page.findAll(selector)).length` |
-| `page.waitForURL(...)` | `page._waitForURL(...)` |
-| Assert immediately after click | Wait for observable DOM change first |
-| `browser.stop()` in `try` | `browser.stop()` in `finally` |
-| Awaited click inside capture | Fire-and-forget click inside `Promise.all` |
-
----
-
-## See Also
-
-| Resource | URL |
-|----------|-----|
-| Official JS API reference (68 methods · 10 categories) | [daisyladybug.com/vibium/javascript](https://www.daisyladybug.com/vibium/javascript/) |
-| Official MCP tool reference (85 tools · 8 categories) | [daisyladybug.com/vibium/mcp](https://www.daisyladybug.com/vibium/mcp/) |
-| Vibium architecture overview | [daisyladybug.com/vibium](https://www.daisyladybug.com/vibium/) |
+| `element.select('One')` | `element.selectOption('One')` |
+| `element.isChecked()` | `element.isSet()` |
+| `page._waitForURL(...)` | `page.waitForURL(...)` |
+| `page.waitForText('Done')` | `page.find({ text: 'Done' })` |
+| `page.capture.console()` | `page.onConsole('collect')` |
+| `vibium.record()` | `context.recording.start()` |
+| `vibium daemon start` before tests | Nothing: your script starts what it needs |
