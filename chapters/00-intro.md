@@ -58,7 +58,7 @@ The code uses Vibium 26.11.16. Every script and solution was run against the liv
 
 ## Who wrote this
 
-Lana Begunova has worked in test automation for seven years, on the web and on mobile. Lana contributes to Vibium and is thanked in its [v26.5.31 release notes](https://github.com/VibiumDev/vibium/releases/tag/v26.5.31). More at [daisyladybug.com](https://www.daisyladybug.com).
+Lana Begunova has worked in test automation for eight years, on the web and on mobile. Lana contributes to Vibium and is thanked in its [v26.5.31 release notes](https://github.com/VibiumDev/vibium/releases/tag/v26.5.31). More at [daisyladybug.com](https://www.daisyladybug.com).
 
 ---
 
