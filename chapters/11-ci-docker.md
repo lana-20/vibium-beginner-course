@@ -12,7 +12,7 @@ Almost. Vibium itself is a small program, about 17 MB, with no browser inside. I
 
 | Browser | When it's downloaded |
 |---|---|
-| Chrome | When you run `npm install vibium` |
+| Chrome | When you run `npx vibium install`, or the first time your code starts Chrome. Before npm 12, `npm install vibium` downloads it too |
 | Firefox | When you run `vibium install --engine firefox`, or the first time your code starts Firefox. On Windows, you install Firefox yourself |
 
 On your computer, that happens once. A CI runner starts empty, so it happens on every run. That's the download people hope to avoid with Docker.
@@ -162,7 +162,7 @@ On a computer with an ARM chip, such as an Apple silicon Mac, add `--platform li
 <details>
 <summary>Show the answers</summary>
 
-1. **C.** `npm install` then downloads Chrome straight away.
+1. **C.** The browsers are separate downloads.
 2. **B.** Measure before you optimize.
 3. **A.** Docker won’t fix a missing wait.
 

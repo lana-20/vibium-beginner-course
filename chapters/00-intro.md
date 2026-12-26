@@ -16,10 +16,11 @@ You need [Node.js](https://nodejs.org) 22.12 or later. Version 24 is a good choi
 git clone https://github.com/lana-20/vibium-beginner-course
 cd vibium-beginner-course
 npm install
+npx vibium install
 npm run ch03:complete
 ```
 
-`npm install` also downloads Chrome for Testing, about 220 MB, so give it a minute. The last command opens a browser, visits a practice shop, checks four things and closes. You should see:
+The first time, this downloads Chrome for Testing, about 220 MB, so give it a minute. npm may warn you about install scripts. You can ignore that, because `npx vibium install` makes sure Chrome is there. The last command opens a browser, visits a practice shop, checks four things and closes. You should see:
 
 ```
 All checks passed.

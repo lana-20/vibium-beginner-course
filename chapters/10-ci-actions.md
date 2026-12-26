@@ -68,7 +68,7 @@ jobs:
 
 That's all of it. Here are the parts that need explaining.
 
-**`npm ci` brings the browser.** Installing Vibium also downloads the matching Chrome, as it did on your computer. The next step, `vibium install`, does nothing if Chrome is already there. If the download was skipped or failed, it tries again and shows you the error.
+**Vibium brings the browser.** With most versions of npm, `npm ci` also downloads the matching Chrome. npm 12 blocks that step. So the workflow runs `npx vibium install` as well. It downloads Chrome if it's missing, and does nothing if it's already there.
 
 **The sandbox line.** Chrome keeps web pages in a sandbox, so a bad page can't touch the rest of the computer. Recent versions of Ubuntu block a feature the sandbox needs, and Chrome won't start. This line allows it again on the runner, which is thrown away afterwards. Many guides turn the sandbox off with `--no-sandbox` instead. Keep it on when you can.
 
@@ -99,7 +99,7 @@ Set this up in your own repository. You're done when you've seen a green run, a 
 **1.** Where does Chrome come from in this workflow?
 
 - A. GitHub’s own copy
-- B. `npm ci` downloads the version that goes with Vibium
+- B. Vibium downloads the version that goes with it
 - C. You upload it
 - D. A Docker image
 

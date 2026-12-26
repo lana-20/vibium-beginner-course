@@ -12,14 +12,15 @@ cd my-tests
 npm init -y
 npm pkg set type=module
 npm install vibium@26.11.16
+npx vibium install
 npm install --save-dev tsx typescript @types/node
 ```
 
 - `type=module` lets you use `import`, and `await` at the top of a file.
-- `vibium` also downloads its own copy of Chrome. Your everyday browser isn't touched.
+- `npx vibium install` downloads a separate copy of Chrome for testing, if it isn't there yet. Your everyday browser isn't touched.
 - `tsx` runs TypeScript files directly.
 
-If the Chrome download was skipped, run `npx vibium install`.
+You may see a warning about install scripts. Older versions of npm let Vibium download Chrome during `npm install`. npm 12 blocks that. Running `npx vibium install` covers both.
 
 ## Step 1: open and read
 

@@ -9,7 +9,8 @@ A written course on testing websites with [Vibium](https://github.com/VibiumDev/
 You need Node.js 22.12 or later.
 
 ```bash
-npm install             # also downloads Chrome for Testing
+npm install
+npx vibium install      # makes sure Chrome for Testing is there
 npm run ch03:complete   # one script, with a visible browser
 CI=true npm test        # every Vitest suite, with no window
 ```
