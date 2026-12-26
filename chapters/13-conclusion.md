@@ -1,6 +1,6 @@
 # 13. What next
 
-You can now test a website with code, organize those tests, and have them run on every push. Here's what's worth remembering.
+You can now test a website with code, organize those tests, and have GitHub run them on every change. Here's what's worth remembering.
 
 ## The five habits
 

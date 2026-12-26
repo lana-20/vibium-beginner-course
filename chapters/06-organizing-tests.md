@@ -10,7 +10,10 @@ Two ideas fix this: a **test runner** and **page objects**.
 
 ```bash
 npm install --save-dev vitest
+npm pkg set scripts.test="vitest run"
 ```
+
+The second line makes `npm test` run your tests.
 
 Create `vitest.config.ts`:
 
@@ -43,6 +46,43 @@ And four moments when your code can run:
 | `afterAll` | Once, at the end | Stop the browser |
 
 Starting a browser is slow. Opening a context is quick, and it still gives each test its own cookies and an empty cart. So we share the browser, never the context.
+
+Every test file needs these four steps, so write them once. Create `setup.ts` in your project folder. Page objects will go in a `pages` folder, and tests in a `tests` folder:
+
+<!-- code: src/ch06-organizing/setup.ts -->
+```typescript
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
+import { browser as vibium, type Browser, type BrowserContext, type Page } from 'vibium'
+
+export const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
+
+export function useBrowser() {
+  const app = {} as { page: Page }
+  let browser: Browser
+  let context: BrowserContext
+
+  beforeAll(async () => {
+    browser = await vibium.start({ headless: process.env.CI === 'true' })
+  })
+
+  beforeEach(async () => {
+    context = await browser.newContext()
+    app.page = await context.newPage()
+  })
+
+  afterEach(async () => {
+    await context.close()
+  })
+
+  afterAll(async () => {
+    await browser.stop()
+  })
+
+  return app
+}
+```
+
+A test file calls `useBrowser()` once and gets `app`. Before each test, `app.page` becomes a new page with an empty cart.
 
 ## Page objects
 
@@ -150,43 +190,23 @@ Don't write methods in advance. Add one when a test needs it.
 
 <!-- code: src/ch06-organizing/tests/products.test.ts -->
 ```typescript
-import { describe, it, beforeAll, afterAll, beforeEach, afterEach, expect } from 'vitest'
-import { browser as vibium, type Browser, type BrowserContext, type Page } from 'vibium'
+import { describe, expect, it } from 'vitest'
 import { ProductsPage } from '../pages/ProductsPage'
 import { CartPage } from '../pages/CartPage'
-
-const AUT = process.env.AUT_BASE_URL || 'https://automation-exercise.daisyladybug.com'
+import { AUT, useBrowser } from '../setup'
 
 describe('Products page', () => {
-  let browser: Browser
-  let context: BrowserContext
-  let page: Page
-
-  beforeAll(async () => {
-    browser = await vibium.start({ headless: process.env.CI === 'true' })
-  })
-
-  afterAll(async () => {
-    await browser.stop()
-  })
-
-  beforeEach(async () => {
-    context = await browser.newContext()
-    page = await context.newPage()
-  })
-
-  afterEach(async () => {
-    await context.close()
-  })
+  const app = useBrowser()
 
   it('shows 12 products by default', async () => {
-    const products = new ProductsPage(page)
+    const products = new ProductsPage(app.page)
     await products.goto()
+    await products.waitForCount(12)
     expect(await products.productCount()).toBe(12)
   })
 
   it('filters to Electronics category', async () => {
-    const products = new ProductsPage(page)
+    const products = new ProductsPage(app.page)
     await products.goto()
     await products.filterByCategory('Electronics')
     await products.waitForCount(3)
@@ -195,7 +215,7 @@ describe('Products page', () => {
   })
 
   it('search finds a product by name', async () => {
-    const products = new ProductsPage(page)
+    const products = new ProductsPage(app.page)
     await products.goto()
     await products.search('yoga')
     await products.waitForCount(1)
@@ -204,20 +224,20 @@ describe('Products page', () => {
   })
 
   it('navigates to product detail on click', async () => {
-    const products = new ProductsPage(page)
+    const products = new ProductsPage(app.page)
     await products.goto()
     await products.clickProduct('Wireless Headphones')
-    await page.waitForURL('**/products/prod_001')
-    expect((await page.url()).includes('/products/prod_001')).toBe(true)
+    await app.page.waitForURL('**/products/prod_001')
+    expect((await app.page.url()).includes('/products/prod_001')).toBe(true)
   })
 
   it('adds a product to cart', async () => {
-    await page.go(`${AUT}/products/prod_001`)
-    const addBtn = await page.find({ role: 'button', text: 'Add to Cart' })
+    await app.page.go(`${AUT}/products/prod_001`)
+    const addBtn = await app.page.find({ role: 'button', text: 'Add to Cart' })
     await addBtn.click()
-    await page.find({ text: '✓ Added to Cart' })
+    await app.page.find({ text: '✓ Added to Cart' })
 
-    const cart = new CartPage(page)
+    const cart = new CartPage(app.page)
     await cart.goto()
     expect(await cart.itemCount()).toBe('1 item · 1 product')
     expect(await cart.subtotal()).toBe('$79.99')
@@ -228,19 +248,29 @@ describe('Products page', () => {
 Read the search test aloud: go to products, search for yoga, wait for one result, expect Yoga Mat. You don't need to know any CSS to follow it.
 
 ```bash
-npm run ch06:suite
+npm test
 ```
+
+In the course folder, `npm run ch06:suite` runs just this chapter.
 
 A failure names the test and shows both values. This one was made to fail on purpose:
 
 ```
- × Smoke tests > lists 12 products 858ms
-   → expected [ …(12) ] to have a length of 11 but got 12
+ FAIL  src/ch06-organizing/tests/products.test.ts > Products page > shows 12 products by default
+AssertionError: expected 12 to be 11 // Object.is equality
+
+- Expected
++ Received
+
+- 11
++ 12
 ```
+
+Careful: here, minus is what you expected and plus is what the page had, as in chapter 3.
 
 ## What runs at the same time?
 
-Vitest runs test **files** side by side, and the tests inside one file one after another. So each file needs its own browser, which `beforeAll` takes care of. Tests that depend on each other will break sooner or later, so keep each one independent.
+Vitest runs test **files** side by side, and the tests inside one file one after another. So each file needs its own browser, which `useBrowser()` takes care of. Tests that depend on each other will break sooner or later, so keep each one independent.
 
 To check yours, run one test on its own:
 
@@ -273,7 +303,7 @@ Stuck, or finished? Compare with [the solution](../exercises/ch06/solution.test.
 **3.** Where should `expect(...)` go?
 
 - A. In the page object
-- B. In `beforeEach`
+- B. In `setup.ts`
 - C. In the config file
 - D. In the test
 

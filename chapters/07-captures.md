@@ -2,6 +2,8 @@
 
 So far, you've told the browser what to do. Sometimes the browser has something to tell you: a dialog opened, a message was logged, a file arrived. In this chapter you'll listen.
 
+These examples are small scripts again, so you can see one idea at a time. The same lines work inside a Vitest test.
+
 There's one rule: **start listening before the thing happens.**
 
 The shop has no dialogs or downloads, so these scripts make their own tiny pages with `page.setContent()`. That's also a handy way to try an idea in seconds.

@@ -1,10 +1,12 @@
 # Vibium for beginners
 
-Learn to test a website with code. You'll write small programs that open a browser, click, type and check the result. By the end, your tests will run on their own every time you push to GitHub.
+Learn to test a website with code. You'll write small programs that open a browser, click, type and check the result. By the end, GitHub will run your tests for you before each change goes in.
 
 ## Is this for you?
 
 Yes, if you can read basic JavaScript or TypeScript: variables, functions, `async` and `await`. You don't need any testing experience.
+
+For chapter 10 you'll also need [Git](https://git-scm.com) and a free GitHub account. That chapter shows you each command.
 
 If you already test with Playwright, Selenium or Cypress, read chapter 2, then pick what you need from chapters 5, 7 and 8.
 
@@ -43,8 +45,8 @@ Everything runs against one practice shop: [automation-exercise.daisyladybug.com
 | [7. Events](07-captures.md) | Handle dialogs, console messages and downloads |
 | [8. The network](08-network.md) | Test what happens when a server fails |
 | [9. Getting ready for CI](09-ci-local.md) | Run without a visible window and keep a recording of each failure |
-| [10. GitHub Actions](10-ci-actions.md) (bonus) | Run the suite on every push |
-| [11. Docker](11-ci-docker.md) (bonus) | Decide whether you need your own image, and build one |
+| [10. GitHub Actions](10-ci-actions.md) | Run the suite on every change, and stop a broken one from going in |
+| [11. Other CI tools, and Docker](11-ci-docker.md) (optional) | Recognize the same steps in GitLab and Jenkins, and know when Docker helps |
 | [12. AI agents](12-mcp.md) (bonus) | Let an agent explore, then keep the test |
 
 ## How to use it

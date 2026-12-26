@@ -156,6 +156,8 @@ In `'**/products/prod_001'`, the two stars mean "anything can come before this".
 
 ## Exercise
 
+Work in the course folder you set up in the introduction. Save your script there as `practice.ts` and run it with `npx tsx practice.ts`. In chapter 3 you'll make a project of your own.
+
 Write a script that:
 
 1. Opens the shop and prints the page title.

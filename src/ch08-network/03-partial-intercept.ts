@@ -15,14 +15,15 @@ try {
     const url = new URL(route.request.url())
     seen.push(url.pathname)
     if (url.pathname === '/api/products') {
-      await route.fulfill({ contentType: 'application/json', body: '[]' })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
     } else {
       await route.continue()
     }
   })
 
   await page.go(`${AUT}/catalog`)
-  await page.find({ text: 'No products found' })
+  await page.find({ css: '#status', text: 'No products found' })
+  assert.equal((await page.findAll({ css: 'li' }, { timeout: 500 })).length, 0)
   assert.deepEqual(seen, ['/api/products'])
 
   console.log('Empty list handled.')

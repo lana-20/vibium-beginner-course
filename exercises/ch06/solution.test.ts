@@ -1,21 +1,11 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
-import type { Browser, Page } from 'vibium'
+import { expect, it } from 'vitest'
 import { CartPage } from '../../src/ch06-organizing/pages/CartPage'
-import { AUT, startBrowser } from '../../src/ch09-ci/setup'
+import { AUT, useBrowser } from '../../src/ch06-organizing/setup'
 
-let browser: Browser
-let page: Page
-
-beforeEach(async () => {
-  browser = await startBrowser()
-  page = await (await browser.newContext()).newPage()
-})
-
-afterEach(async () => {
-  await browser.stop()
-})
+const app = useBrowser()
 
 it('goes back to one item after a plus and a minus', async () => {
+  const { page } = app
   await page.go(`${AUT}/products/prod_001`)
   await page.find({ role: 'button', text: 'Add to Cart' }).click()
 

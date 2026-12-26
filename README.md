@@ -29,8 +29,8 @@ CI=true npm test        # every Vitest suite, with no window
 | 7 | [Events](chapters/07-captures.md) | [src/ch07-captures](src/ch07-captures) |
 | 8 | [The network](chapters/08-network.md) | [src/ch08-network](src/ch08-network) |
 | 9 | [Getting ready for CI](chapters/09-ci-local.md) | [src/ch09-ci](src/ch09-ci) |
-| 10 | [GitHub Actions](chapters/10-ci-actions.md) (bonus) | [tests.yml](.github/workflows/tests.yml) |
-| 11 | [Docker](chapters/11-ci-docker.md) (bonus) | [Dockerfile.ci](Dockerfile.ci) |
+| 10 | [GitHub Actions](chapters/10-ci-actions.md) | [tests.yml](.github/workflows/tests.yml) |
+| 11 | [Other CI tools, and Docker](chapters/11-ci-docker.md) (optional) | |
 | 12 | [AI agents](chapters/12-mcp.md) (bonus) | [src/ch10-mcp](src/ch10-mcp) |
 | | [What next](chapters/13-conclusion.md) | |
 

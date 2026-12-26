@@ -13,7 +13,7 @@ try {
 
   await page.go(`${AUT}/catalog`)
 
-  const message = await page.find({ text: 'Could not load products' })
+  const message = await page.find({ css: '#status', text: 'Could not load products' })
   assert.ok(await message.isVisible(), 'error message is visible')
 
   console.log('The page explains the problem.')

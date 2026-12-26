@@ -29,8 +29,7 @@
     "lessons:check": "node scripts/lesson-code.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:ci": "vitest run --reporter=verbose"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "vibium": "26.11.16"

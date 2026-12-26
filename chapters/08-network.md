@@ -45,7 +45,7 @@ const CATALOG = `
 // The shop's products are built into its own code, so it never asks a server for them.
 // This small page does, which gives us a request to fake.
 export async function serveCatalog(page: Page) {
-  await page.route('**/catalog', route => route.fulfill({ contentType: 'text/html', body: CATALOG }))
+  await page.route('**/catalog', route => route.fulfill({ status: 200, contentType: 'text/html', body: CATALOG }))
 }
 ```
 
@@ -67,12 +67,13 @@ try {
 
   await serveCatalog(page)
   await page.route('**/api/products', route => route.fulfill({
+    status: 200,
     contentType: 'application/json',
     body: JSON.stringify([{ name: 'Wireless Headphones' }, { name: 'Coffee Maker' }]),
   }))
 
   await page.go(`${AUT}/catalog`)
-  await page.find({ text: 'Ready' })
+  await page.find({ css: '#status', text: 'Ready' })
 
   const items = await page.findAll({ css: 'li' })
   assert.equal(items.length, 2)
@@ -85,6 +86,8 @@ try {
 ```
 
 You decide exactly what comes back, so the test gives the same result every time.
+
+Look at the wait: `{ css: '#status', text: 'Ready' }`. We say which element should show the word. This page's own code also contains the word "Ready", and a plain `{ text: 'Ready' }` can find it there, before anything has loaded. Then the test passes even when the page is wrong. **When a word can appear in more than one place, say where to look.**
 
 ## Break the connection
 
@@ -105,7 +108,7 @@ try {
 
   await page.go(`${AUT}/catalog`)
 
-  const message = await page.find({ text: 'Could not load products' })
+  const message = await page.find({ css: '#status', text: 'Could not load products' })
   assert.ok(await message.isVisible(), 'error message is visible')
 
   console.log('The page explains the problem.')
@@ -143,14 +146,15 @@ try {
     const url = new URL(route.request.url())
     seen.push(url.pathname)
     if (url.pathname === '/api/products') {
-      await route.fulfill({ contentType: 'application/json', body: '[]' })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
     } else {
       await route.continue()
     }
   })
 
   await page.go(`${AUT}/catalog`)
-  await page.find({ text: 'No products found' })
+  await page.find({ css: '#status', text: 'No products found' })
+  assert.equal((await page.findAll({ css: 'li' }, { timeout: 500 })).length, 0)
   assert.deepEqual(seen, ['/api/products'])
 
   console.log('Empty list handled.')

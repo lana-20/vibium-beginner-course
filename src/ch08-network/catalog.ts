@@ -19,5 +19,5 @@ const CATALOG = `
 // The shop's products are built into its own code, so it never asks a server for them.
 // This small page does, which gives us a request to fake.
 export async function serveCatalog(page: Page) {
-  await page.route('**/catalog', route => route.fulfill({ contentType: 'text/html', body: CATALOG }))
+  await page.route('**/catalog', route => route.fulfill({ status: 200, contentType: 'text/html', body: CATALOG }))
 }

@@ -159,7 +159,7 @@ try {
 
 The card number is a well-known test number, and the email uses `example.com`, which is reserved for examples. **Never put real personal or card details in a test.** They end up in your code, your logs and your recordings.
 
-> **What this test misses.** It passes as soon as the address changes. It doesn't read the confirmation page. This shop once said "No order found" there after every order, and a test like this one stayed green. What would you add to catch that?
+> **What this test misses.** It passes as soon as the address changes. It doesn't read the confirmation page. This shop once said "No order found" there after every order, and a test like this one stayed green. What would you add to catch that? Chapter 9 has an answer.
 
 ## Exercise
 

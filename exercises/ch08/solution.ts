@@ -12,14 +12,14 @@ try {
   await serveCatalog(page)
   await page.route('**/api/products', route => broken
     ? route.fulfill({ status: 500, body: 'Server error' })
-    : route.fulfill({ contentType: 'application/json', body: '[{ "name": "Yoga Mat" }]' }))
+    : route.fulfill({ status: 200, contentType: 'application/json', body: '[{ "name": "Yoga Mat" }]' }))
 
   await page.go(`${AUT}/catalog`)
-  assert.ok(await page.find({ text: 'Could not load products' }).isVisible(), 'error message')
+  assert.ok(await page.find({ css: '#status', text: 'Could not load products' }).isVisible(), 'error message')
 
   broken = false
   await page.reload()
-  assert.ok(await page.find({ text: 'Yoga Mat' }).isVisible(), 'product after the server recovers')
+  assert.ok(await page.find({ css: 'li', text: 'Yoga Mat' }).isVisible(), 'product after the server recovers')
 
   console.log('Broken, then fixed.')
 } finally {

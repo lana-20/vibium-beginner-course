@@ -10,12 +10,13 @@ try {
 
   await serveCatalog(page)
   await page.route('**/api/products', route => route.fulfill({
+    status: 200,
     contentType: 'application/json',
     body: JSON.stringify([{ name: 'Wireless Headphones' }, { name: 'Coffee Maker' }]),
   }))
 
   await page.go(`${AUT}/catalog`)
-  await page.find({ text: 'Ready' })
+  await page.find({ css: '#status', text: 'Ready' })
 
   const items = await page.findAll({ css: 'li' })
   assert.equal(items.length, 2)

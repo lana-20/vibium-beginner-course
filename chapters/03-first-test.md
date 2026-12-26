@@ -11,11 +11,12 @@ mkdir my-tests
 cd my-tests
 npm init -y
 npm pkg set type=module
-npm install vibium@26.11.16
+npm install --save-exact vibium@26.11.16
 npx vibium install
 npm install --save-dev tsx typescript @types/node
 ```
 
+- `--save-exact` keeps this version until you decide to change it.
 - `type=module` lets you use `import`, and `await` at the top of a file.
 - `npx vibium install` downloads a separate copy of Chrome for testing, if it isn't there yet. Your everyday browser isn't touched.
 - `tsx` runs TypeScript files directly.

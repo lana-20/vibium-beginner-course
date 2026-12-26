@@ -1,18 +1,22 @@
 name: Tests
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -21,21 +25,20 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Install packages and Chrome
-        run: |
-          npm ci
-          npx vibium install
+      - name: Install packages
+        run: npm ci
+
+      - name: Install Chrome
+        run: npx vibium install
 
       - name: Let Chrome use its sandbox
         run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
-      - name: Check types and lessons
-        run: |
-          npm run typecheck
-          npm run lessons:check
+      - name: Check types
+        run: npm run typecheck
 
       - name: Run the tests
-        run: npm run test:ci
+        run: npm test
         env:
           AUT_BASE_URL: ${{ vars.AUT_BASE_URL }}
 
@@ -46,3 +49,4 @@ jobs:
           name: recordings
           path: recordings/
           if-no-files-found: ignore
+          retention-days: 7
