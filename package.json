@@ -1,7 +1,7 @@
 {
   "name": "vibium-beginner-course",
   "version": "1.0.0",
-  "description": "Code examples for Vibium: Browser Automation with TypeScript (Udemy)",
+  "description": "Code examples for Vibium: Browser Automation with TypeScript",
   "type": "module",
   "scripts": {
     "ch02:hierarchy": "tsx src/ch02-architecture/01-browser-hierarchy.ts",
