@@ -1,4 +1,4 @@
-# 11. Other CI tools, and Docker
+# 12. Other CI tools, and Docker
 
 *Optional. Read it when your team uses something other than GitHub Actions.*
 
@@ -90,4 +90,4 @@ Look at three of your runs from chapter 10. How long do the two install steps ta
 
 ---
 
-Next: [AI agents](12-mcp.md)
+Next: [AI agents](13-ai-agents.md)

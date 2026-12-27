@@ -1,8 +1,8 @@
 # Vibium for beginners
 
-A written course on testing websites with [Vibium](https://github.com/VibiumDev/vibium) and TypeScript. It has 12 short chapters, code you can run, and one practice shop. You don't need any testing experience.
+A free course on testing websites with [Vibium](https://github.com/VibiumDev/vibium) and TypeScript. It has 129 short videos, 13 written chapters, code you can run, and one practice shop. You don't need any testing experience.
 
-**[Start reading](chapters/00-intro.md)** · [Cheat sheet](reference/cheat-sheet.md) · [Practice shop](https://automation-exercise.daisyladybug.com)
+**[Watch the videos](https://www.daisyladybug.com/courses/vibium-beginner-course/)** · **[Start reading](chapters/00-intro.md)** · [Cheat sheet](reference/cheat-sheet.md) · [Practice shop](https://automation-exercise.daisyladybug.com)
 
 ## Run it
 
@@ -30,9 +30,9 @@ CI=true npm test        # every Vitest suite, with no window
 | 8 | [The network](chapters/08-network.md) | [src/ch08-network](src/ch08-network) |
 | 9 | [Getting ready for CI](chapters/09-ci-local.md) | [src/ch09-ci](src/ch09-ci) |
 | 10 | [GitHub Actions](chapters/10-ci-actions.md) | [tests.yml](.github/workflows/tests.yml) |
-| 11 | [Other CI tools, and Docker](chapters/11-ci-docker.md) (optional) | |
-| 12 | [AI agents](chapters/12-mcp.md) (bonus) | [src/ch10-mcp](src/ch10-mcp) |
-| | [What’s next](chapters/13-conclusion.md) | |
+| 11 | [What’s next](chapters/11-whats-next.md) | |
+| 12 | [Other CI tools, and Docker](chapters/12-ci-docker.md) (optional) | |
+| 13 | [AI agents](chapters/13-ai-agents.md) (bonus) | [src/ch10-mcp](src/ch10-mcp) |
 
 Exercise solutions are in [exercises](exercises). `package.json` has a script for each example, such as `npm run ch05:totals`.
 

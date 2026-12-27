@@ -1,4 +1,4 @@
-# 13. What’s next
+# 11. What’s next
 
 You can now test a website with code, organize those tests, and have GitHub run them on every change. Here's what's worth remembering.
 
@@ -40,3 +40,9 @@ Get permission before you test a site that isn't yours. Never load one with traf
 - **Learn about accessibility.** Testers who know it are rare and valuable.
 
 Vibium changes quickly. If something here no longer works, first check that you have version 26.11.16. Then [open an issue](https://github.com/lana-20/vibium-beginner-course/issues) and say which chapter it's in.
+
+---
+
+That's the core of the course. Two extras are left, for when you need them.
+
+Next: [Other CI tools, and Docker](12-ci-docker.md)

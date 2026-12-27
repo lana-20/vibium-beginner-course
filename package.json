@@ -24,7 +24,7 @@
     "ch08:abort": "tsx src/ch08-network/02-abort.ts",
     "ch08:partial": "tsx src/ch08-network/03-partial-intercept.ts",
     "ch09:smoke": "vitest run src/ch09-ci",
-    "ch12:compare": "tsx src/ch10-mcp/typescript-vs-mcp.ts",
+    "ch13:compare": "tsx src/ch10-mcp/typescript-vs-mcp.ts",
     "lessons": "node scripts/lesson-code.mjs",
     "lessons:check": "node scripts/lesson-code.mjs --check",
     "typecheck": "tsc --noEmit",

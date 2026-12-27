@@ -203,4 +203,4 @@ Set this up in your own repository. You're done when you've seen a green run, a 
 
 ---
 
-Next: [Other CI tools, and Docker](11-ci-docker.md)
+Next: [What’s next](11-whats-next.md)

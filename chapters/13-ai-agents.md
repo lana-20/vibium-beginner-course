@@ -1,4 +1,4 @@
-# 12. AI agents
+# 13. AI agents
 
 *Bonus chapter. You need Claude Desktop, or another app that supports MCP.*
 
@@ -103,7 +103,7 @@ Ask your agent:
 
 Go through the four steps above and fix what you find. No agent? Write the test yourself.
 
-Stuck, or finished? Compare with [the solution](../exercises/ch12/solution.ts). It runs as it is: `npx tsx exercises/ch12/solution.ts`.
+Stuck, or finished? Compare with [the solution](../exercises/ch13/solution.ts). It runs as it is: `npx tsx exercises/ch13/solution.ts`.
 
 ## Quiz
 
@@ -139,4 +139,4 @@ Stuck, or finished? Compare with [the solution](../exercises/ch12/solution.ts). 
 
 ---
 
-Next: [What’s next](13-conclusion.md)
+That's the last chapter. Back to [all the chapters](../README.md#chapters).

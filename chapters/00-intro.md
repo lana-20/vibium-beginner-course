@@ -8,6 +8,8 @@ Yes, if you can read basic JavaScript or TypeScript: variables, functions, `asyn
 
 For chapter 10 you'll also need [Git](https://git-scm.com) and a free GitHub account. That chapter shows you each command.
 
+Would you rather watch? The [video course](https://www.daisyladybug.com/courses/vibium-beginner-course/) follows the same chapters, and goes further. It's free, too.
+
 If you already test with Playwright, Selenium or Cypress, read chapter 2, then pick what you need from chapters 5, 7 and 8.
 
 ## Try it now
@@ -46,8 +48,9 @@ Everything runs against one practice shop: [automation-exercise.daisyladybug.com
 | [8. The network](08-network.md) | Test what happens when a server fails |
 | [9. Getting ready for CI](09-ci-local.md) | Run without a visible window and keep a recording of each failure |
 | [10. GitHub Actions](10-ci-actions.md) | Run the suite on every change, and stop a broken one from going in |
-| [11. Other CI tools, and Docker](11-ci-docker.md) (optional) | Recognize the same steps in GitLab and Jenkins, and know when Docker helps |
-| [12. AI agents](12-mcp.md) (bonus) | Let an agent explore, then keep the test |
+| [11. What’s next](11-whats-next.md) | Take the habits to a site of your own |
+| [12. Other CI tools, and Docker](12-ci-docker.md) (optional) | Recognize the same steps in GitLab and Jenkins, and know when Docker helps |
+| [13. AI agents](13-ai-agents.md) (bonus) | Let an agent explore, then keep the test |
 
 ## How to use it
 

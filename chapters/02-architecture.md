@@ -19,7 +19,7 @@ Open [the practice shop](https://automation-exercise.daisyladybug.com) and click
 
 - **Code.** You write a script. This is what the course uses.
 - **The command line.** You type one command at a time. It's great for a quick look: `npx vibium go https://example.com` opens a page, and `npx vibium stop` closes the browser.
-- **MCP.** An AI agent uses Vibium as a tool. That's chapter 12.
+- **MCP.** An AI agent uses Vibium as a tool. That's chapter 13.
 
 All three use the same small program underneath. That program starts the browser and passes messages back and forth.
 
