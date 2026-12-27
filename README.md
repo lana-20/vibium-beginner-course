@@ -32,7 +32,7 @@ CI=true npm test        # every Vitest suite, with no window
 | 10 | [GitHub Actions](chapters/10-ci-actions.md) | [tests.yml](.github/workflows/tests.yml) |
 | 11 | [Other CI tools, and Docker](chapters/11-ci-docker.md) (optional) | |
 | 12 | [AI agents](chapters/12-mcp.md) (bonus) | [src/ch10-mcp](src/ch10-mcp) |
-| | [What next](chapters/13-conclusion.md) | |
+| | [What’s next](chapters/13-conclusion.md) | |
 
 Exercise solutions are in [exercises](exercises). `package.json` has a script for each example, such as `npm run ch05:totals`.
 

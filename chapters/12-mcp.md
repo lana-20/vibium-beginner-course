@@ -139,4 +139,4 @@ Stuck, or finished? Compare with [the solution](../exercises/ch12/solution.ts). 
 
 ---
 
-Next: [What next](13-conclusion.md)
+Next: [What’s next](13-conclusion.md)
