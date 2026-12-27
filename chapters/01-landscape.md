@@ -11,15 +11,15 @@ A test runs outside the browser, so it needs a language the browser understands.
 - **WebDriver** is a web standard, like HTML. Every major browser supports it. The original version works like a walkie-talkie: you send one command, then wait for the answer. The browser can't speak first.
 - **Chrome DevTools Protocol (CDP)** is what Chrome's own developer tools use. It works in both directions, so the browser can say "a message was just logged". But it belongs to Chrome, not to everyone.
 
-**WebDriver BiDi** brings the two ideas together. BiDi is short for bidirectional: a standard that lets both sides speak. Chrome, Edge and Firefox support it. Safari doesn't yet, though work is under way in WebKit, the engine behind it.
+**WebDriver BiDi** brings the two ideas together. BiDi is short for bidirectional: a standard that lets both sides speak. Chrome, Edge and Firefox support it. Safari has only the first pieces, though work is under way in WebKit, the engine behind it. The standard itself is still being finished.
 
 ## The four tools
 
-**Selenium** started it all. Jason Huggins created it at ThoughtWorks in 2004. It works with every major browser and many languages, and large companies rely on it. You often add your own test runner and waiting logic. Selenium 4 is gradually adding BiDi.
+**Selenium** is the oldest of the four. Jason Huggins created it at ThoughtWorks in 2004. It works with every major browser and many languages, and large companies rely on it. You often add your own test runner and waiting logic. Selenium 4 is gradually adding BiDi, and you turn it on yourself.
 
 **Playwright** came from Microsoft in 2020. It waits for elements automatically, and includes a test runner and good debugging tools. It drives Chrome through CDP, and uses its own builds of Firefox and WebKit. It's a very common choice for new projects.
 
-**Cypress** runs your test inside the browser, next to your app. Front-end developers like its quick feedback. That design also limits it: tests are JavaScript or TypeScript only, and one test can't control two tabs.
+**Cypress** runs your test inside the browser, next to your app. Front-end developers like its quick feedback. That design also limits it: tests are JavaScript or TypeScript only, and a second tab needs a plugin that only works in the Chrome family.
 
 **Vibium** is the newest. Its first public release was in December 2025, and it was also created by Jason Huggins. It's built on WebDriver BiDi and runs Chrome and Firefox. It's designed for coding agents as well as people, so you can use it three ways: from code, from the terminal, or through an AI agent.
 
@@ -27,9 +27,9 @@ A test runs outside the browser, so it needs a language the browser understands.
 |---|---|---|---|---|
 | Talks to the browser with | WebDriver, some BiDi | CDP and its own builds | Runs inside; CDP or BiDi | WebDriver BiDi |
 | Languages | Java, Python, C#, Ruby, JavaScript | JavaScript, Python, Java, .NET | JavaScript | JavaScript, Python, Java |
-| Browsers | All major ones | Chromium, Firefox, WebKit | Chrome family, Firefox | Chrome, Firefox |
+| Browsers | All major ones | Chromium, Firefox, WebKit | Chrome family, Firefox, experimental WebKit | Chrome, Firefox |
 | Test runner included | No | Yes, for JavaScript | Yes | No |
-| Tools for AI agents | Community projects | Yes | Some | Yes, from the start |
+| Tools for AI agents | Yes, new | Yes | Yes | Yes, from the start |
 | Best for | Many browsers and languages | Most new web projects | Front-end teams | Agents, and small readable tests |
 
 TypeScript works wherever JavaScript does.
