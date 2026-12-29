@@ -8,7 +8,7 @@ Yes, if you can read basic JavaScript or TypeScript: variables, functions, `asyn
 
 For chapter 10 you'll also need [Git](https://git-scm.com) and a free GitHub account. That chapter shows you each command.
 
-Would you rather watch? The [video course](https://www.daisyladybug.com/courses/vibium-beginner-course/) follows the same chapters, and goes further. It's free, too.
+Would you rather watch? The [video course](https://www.daisyladybug.com/courses/browser-testing-with-vibium-typescript/) follows the same chapters, and goes further. It's free, too.
 
 If you already test with Playwright, Selenium or Cypress, read chapter 2, then pick what you need from chapters 5, 7 and 8.
 

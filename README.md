@@ -2,7 +2,7 @@
 
 A free course on testing websites with [Vibium](https://github.com/VibiumDev/vibium) and TypeScript. It has 129 short videos, 13 written chapters, code you can run, and one practice shop. You don't need any testing experience.
 
-**[Watch the videos](https://www.daisyladybug.com/courses/vibium-beginner-course/)** · **[Start reading](chapters/00-intro.md)** · [Cheat sheet](reference/cheat-sheet.md) · [Practice shop](https://automation-exercise.daisyladybug.com)
+**[Watch the videos](https://www.daisyladybug.com/courses/browser-testing-with-vibium-typescript/)** · **[Start reading](chapters/00-intro.md)** · [Cheat sheet](reference/cheat-sheet.md) · [Practice shop](https://automation-exercise.daisyladybug.com)
 
 ## Run it
 
